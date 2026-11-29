@@ -1,6 +1,7 @@
 import { Redis } from '@upstash/redis';
 import repoContent from '@/content/rounds.json';
 import { PARTY } from '@/party.config';
+import { mergeRosterFields } from './roster';
 import { Content, Control, GameState, INITIAL_CONTROL, Player } from './types';
 
 /**
@@ -18,6 +19,8 @@ const K = {
   photo: (id: string) => P + 'photo:' + id,
 };
 
+type Op = { t: 'set'; k: string; v: string } | { t: 'hset'; k: string; f: string; v: string } | { t: 'hdel'; k: string; f: string };
+
 interface Backend {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
@@ -29,6 +32,8 @@ interface Backend {
   lpush(key: string, value: string, keep: number): Promise<void>;
   lpop(key: string): Promise<string | null>;
   claim(key: string, ttlSec: number): Promise<boolean>;
+  /** Several writes applied together (one MULTI on Redis). */
+  batch(ops: Op[]): Promise<void>;
   readAll(): Promise<[string | null, string | null, (string | null)[], Record<string, string>, Record<string, string>]>;
 }
 
@@ -56,6 +61,16 @@ function redisBackend(url: string, token: string): Backend {
     lpush: async (k, v, keep) => { await r.pipeline().lpush(k, v).ltrim(k, 0, keep - 1).exec(); },
     lpop: (k) => r.lpop<string>(k),
     claim: async (k, ttl) => (await r.set(k, '1', { nx: true, ex: ttl })) === 'OK',
+    batch: async (ops) => {
+      if (!ops.length) return;
+      const tx = r.multi();
+      for (const o of ops) {
+        if (o.t === 'set') tx.set(o.k, o.v);
+        else if (o.t === 'hset') tx.hset(o.k, { [o.f]: o.v });
+        else tx.hdel(o.k, o.f);
+      }
+      await tx.exec();
+    },
     readAll: async () => {
       const res = await r
         .pipeline()
@@ -92,6 +107,13 @@ function memoryBackend(): Backend {
     lpush: async (k, v, keep) => { const a = m.l.get(k) ?? []; a.unshift(v); m.l.set(k, a.slice(0, keep)); },
     lpop: async (k) => (m.l.get(k) ?? []).shift() ?? null,
     claim: async (k) => { if (m.kv.has(k)) return false; m.kv.set(k, '1'); return true; },
+    batch: async (ops) => {
+      for (const o of ops) {
+        if (o.t === 'set') m.kv.set(o.k, o.v);
+        else if (o.t === 'hset') hash(o.k).set(o.f, o.v);
+        else hash(o.k).delete(o.f);
+      }
+    },
     readAll: async () => [
       m.kv.get(K.version) ?? null,
       m.kv.get(K.control) ?? null,
@@ -173,13 +195,19 @@ export async function setData(field: string, value: unknown) {
   else await db().hset(K.data, field, JSON.stringify(value));
   await bump();
 }
-/** Writes a whole-state edit (a rename) as the minimal set of hash changes, then the control. */
+/**
+ * Writes a rename in one MULTI: the moved hash fields plus the control. The control is re-read just
+ * before writing and only its player-list fields change, so a move made meanwhile isn't undone.
+ */
 export async function applyStateEdit(prev: GameState, next: { data: Record<string, unknown>; players: Record<string, Player>; control: Control }) {
-  for (const k of Object.keys(prev.data)) if (!(k in next.data)) await db().hdel(K.data, k);
-  for (const [k, v] of Object.entries(next.data)) if (JSON.stringify(prev.data[k]) !== JSON.stringify(v)) await db().hset(K.data, k, JSON.stringify(v));
-  for (const k of Object.keys(prev.players)) if (!(k in next.players)) await db().hdel(K.players, k);
-  for (const [k, v] of Object.entries(next.players)) if (JSON.stringify(prev.players[k]) !== JSON.stringify(v)) await db().hset(K.players, k, JSON.stringify(v));
-  await db().set(K.control, JSON.stringify(next.control));
+  const ops: Op[] = [];
+  for (const k of Object.keys(prev.data)) if (!(k in next.data)) ops.push({ t: 'hdel', k: K.data, f: k });
+  for (const [k, v] of Object.entries(next.data)) if (JSON.stringify(prev.data[k]) !== JSON.stringify(v)) ops.push({ t: 'hset', k: K.data, f: k, v: JSON.stringify(v) });
+  for (const k of Object.keys(prev.players)) if (!(k in next.players)) ops.push({ t: 'hdel', k: K.players, f: k });
+  for (const [k, v] of Object.entries(next.players)) if (JSON.stringify(prev.players[k]) !== JSON.stringify(v)) ops.push({ t: 'hset', k: K.players, f: k, v: JSON.stringify(v) });
+  const latest = { ...INITIAL_CONTROL, ...parse<Partial<Control>>(await db().get(K.control), {}) };
+  ops.push({ t: 'set', k: K.control, v: JSON.stringify(mergeRosterFields(latest, next.control)) });
+  await db().batch(ops);
   await bump();
 }
 export async function setPlayer(p: Player) {

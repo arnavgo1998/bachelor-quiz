@@ -140,20 +140,26 @@ export function TvClosest({ view }: { view: View }) {
   const r2 = view.r2!;
   const money = (n: number) => `${r2.prefix}${fmt(n)}${r2.unit ? ` ${r2.unit}` : ''}`;
   useGrows(r2.locked.length, () => play('lock'));
+  // Six fit in one row at full size; bigger groups wrap into two smaller rows.
+  const friends = view.players.filter((p) => p.name !== GROOM);
+  const big = friends.length > 6;
+  const perRow = big ? Math.ceil(friends.length / (friends.length > 9 ? 2 : 1)) : friends.length;
+  const colW = big ? Math.floor(1168 / perRow) : 170;
+  const av = big ? Math.min(96, colW - 24) : 128;
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(80% 70% at 50% 100%, #16305c 0%, var(--night) 70%)' }}>
       <TopBar view={view} />
       <Q size={r2.question.length > 70 ? 48 : 56}>{r2.question}</Q>
       {!r2.revealed ? (
         <>
-          <div style={{ position: 'absolute', left: 56, right: 56, top: 330, display: 'flex', justifyContent: 'space-between' }}>
-            {view.players.filter((p) => p.name !== GROOM).map((p, i) => {
+          <div style={{ position: 'absolute', left: 56, right: 56, top: big ? 300 : 330, display: 'flex', flexWrap: 'wrap', rowGap: 16, justifyContent: big ? 'center' : 'space-between' }}>
+            {friends.map((p, i) => {
               const on = r2.locked.includes(p.name);
               return (
-                <div key={p.name} style={{ position: 'relative', width: 170, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, animation: `screenIn .4s ${0.2 + i * 0.07}s both` }}>
-                  <span style={{ opacity: on ? 1 : 0.35, filter: on ? 'none' : 'grayscale(0.8)', transition: 'all .3s' }}><Avatar view={view} name={p.name} size={128} ring={on ? 'var(--marigold)' : undefined} /></span>
-                  <span style={{ fontSize: 22, fontWeight: 800, opacity: on ? 1 : 0.5 }}>{p.name}</span>
-                  {on && <span className="stamp display" style={{ position: 'absolute', top: 44, fontSize: 26, color: 'var(--night)', background: 'var(--marigold)', padding: '2px 12px', borderRadius: 8, boxShadow: '0 4px 0 #9a6a0a' }}>Locked</span>}
+                <div key={p.name} style={{ position: 'relative', width: colW, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: big ? 6 : 12, animation: `screenIn .4s ${0.2 + i * 0.07}s both` }}>
+                  <span style={{ opacity: on ? 1 : 0.35, filter: on ? 'none' : 'grayscale(0.8)', transition: 'all .3s' }}><Avatar view={view} name={p.name} size={av} ring={on ? 'var(--marigold)' : undefined} /></span>
+                  <span style={{ fontSize: big ? 18 : 22, fontWeight: 800, opacity: on ? 1 : 0.5 }}>{p.name}</span>
+                  {on && <span className="stamp display" style={{ position: 'absolute', top: Math.round(av * 0.34), fontSize: big ? 18 : 26, color: 'var(--night)', background: 'var(--marigold)', padding: '2px 12px', borderRadius: 8, boxShadow: '0 4px 0 #9a6a0a' }}>Locked</span>}
                 </div>
               );
             })}

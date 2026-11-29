@@ -57,7 +57,7 @@ export function Lobby({ view }: { view: View }) {
         <input ref={file} type="file" accept="image/*" capture="user" className="sr" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); try { await uploadSelfie(f); } finally { setBusy(false); e.target.value = ''; } }} />
         <h1 className="display shadow-coral" style={{ fontSize: 46 }}>You&apos;re in.</h1>
         <p className="muted" style={{ fontSize: 18, maxWidth: 290 }}>{me?.photo ? 'Looking good on the big screen. Eyes on the TV.' : 'Tap your circle to snap a selfie. It shows up on the TV all night.'}</p>
-        <p className="mono muted" style={{ fontSize: 13 }}>{view.players.filter((p) => p.joined).length} of 7 here</p>
+        <p className="mono muted" style={{ fontSize: 13 }}>{view.players.filter((p) => p.joined).length} of {view.players.length} here</p>
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeScores, drinksNow, r1BonusPoints, r1FoundBy, r1AutoMatch, r1Order, nextRound, r1Turn, sameAnswer, r2Result, r3FiftyRemoves, r3Status, r4Points } from './logic';
 import { DEFAULT_FRIENDS, GameState, GROOM, INITIAL_CONTROL } from './types';
-import { everyoneOf, friendsOf, removeFromControl, renameInState, validateNewName } from './roster';
+import { everyoneOf, friendsOf, mergeRosterFields, nameHasHistory, removeFromControl, renameInState, rosterLocked, turnHandOff, validateNewName } from './roster';
 import { autoNextMs, everyoneIn } from './auto';
 
 const PLAYERS = DEFAULT_FRIENDS;
@@ -308,5 +308,50 @@ describe('auto pilot timing', () => {
     const s = state({ control: { ...INITIAL_CONTROL, stage: 'question', round: 2, q: 0, roster: names }, data });
     expect(autoNextMs(s)).toBeGreaterThanOrEqual(1700 + 11 * 650 + 300 + 2500 + 7000);
     expect(autoNextMs(state({ control: { ...INITIAL_CONTROL, round: 6 } }))).toBe(10500);
+  });
+});
+
+describe('roster review fixes', () => {
+  const p = (name: string) => ({ name, colour: 'a', joinedAt: 1 });
+  it('removing the live den hands the turn to the next awake person and clears their guess', () => {
+    const s = state({ control: { ...INITIAL_CONTROL, stage: 'question', round: 6, q: 0, roster: ['Arjun', 'Kabir', 'Rohan'] }, data: { 't6:0': { den: 'Kabir', domain: 1, number: 40 }, 'a6:0': 30 } });
+    s.players = { Arjun: p('Arjun'), Kabir: p('Kabir'), Rohan: p('Rohan') };
+    expect(turnHandOff(s, 'Kabir')).toEqual([['a6:0', null], ['t6:0', { den: 'Rohan', domain: 1, number: 40 }]]);
+  });
+  it('removing the live Mind Meld clue giver hands the clue on and clears the clue', () => {
+    const s = state({ control: { ...INITIAL_CONTROL, stage: 'question', round: 5, q: 2, roster: ['Arjun', 'Kabir'] }, data: { 't5:2': { giver: 'Kabir', card: 3, target: 50 }, 'c5:2': 'hi', 'a5:2:Arjun': 40 } });
+    s.players = { Arjun: p('Arjun'), Kabir: p('Kabir') };
+    const out = turnHandOff(s, 'Kabir');
+    expect(out).toContainEqual(['c5:2', null]);
+    expect(out).toContainEqual(['a5:2:Arjun', null]);
+    expect(out.find(([k]) => k === 't5:2')?.[1]).toMatchObject({ giver: 'Arjun' });
+    expect(turnHandOff(s, 'Arjun')).toEqual([]);
+  });
+  it('a name that still has stored answers or a player record counts as taken', () => {
+    const s = state({ data: { 'a2:0:Neil': 5 } });
+    expect(nameHasHistory(s, 'neil')).toBe(true);
+    expect(nameHasHistory(s, 'Zoya')).toBe(false);
+    s.players = { Zoya: p('Zoya') };
+    expect(nameHasHistory(s, 'Zoya')).toBe(true);
+  });
+  it('the roster is locked while a Feud prompt is live', () => {
+    expect(rosterLocked({ ...INITIAL_CONTROL, round: 1, stage: 'question' })).toBeTruthy();
+    expect(rosterLocked({ ...INITIAL_CONTROL, round: 1, stage: 'reveal' })).toBeNull();
+    expect(rosterLocked({ ...INITIAL_CONTROL, round: 2, stage: 'question' })).toBeNull();
+  });
+  it('names cannot contain a colon or be only digits', () => {
+    const c = { ...INITIAL_CONTROL, roster: ['Arjun'] };
+    expect(() => validateNewName(c, 'A:B')).toThrow();
+    expect(() => validateNewName(c, '42')).toThrow();
+    expect(validateNewName(c, 'Agent 47')).toBe('Agent 47');
+  });
+});
+
+describe('rename write', () => {
+  it('merges only roster, sit-outs and bots into the latest control, so a move made meanwhile survives', () => {
+    const latest = { ...INITIAL_CONTROL, stage: 'question' as const, round: 2 as const, q: 3, roster: ['Arjun', 'Kabir'] };
+    const renamed = { ...INITIAL_CONTROL, stage: 'reveal' as const, round: 2 as const, q: 2, roster: ['Arjun', 'Kabbu'], sitOut: { 3: 'Kabbu' } };
+    const m = mergeRosterFields(latest, renamed);
+    expect(m).toMatchObject({ stage: 'question', q: 3, roster: ['Arjun', 'Kabbu'], sitOut: { 3: 'Kabbu' } });
   });
 });

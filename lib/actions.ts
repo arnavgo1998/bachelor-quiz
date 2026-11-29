@@ -4,9 +4,9 @@ import { Identity } from './auth';
 import { FUNNY_CAP, isRevealed, participants, qKey, r1AutoMatch, r1BonusGuesses, r1BonusOn, r1Found, r1FunnyCount, r1GroomList, r1Guess, r1Turn, r2Answer, r3FiftyRemoves, r3Status, nextRound, roundLength } from './logic';
 import { r5NewTurn, r5Turn, r5TurnCount } from './r5';
 import { r6NewTurn, r6Turn, r6TurnCount } from './r6';
-import { autoNextMs, isActive } from './auto';
+import { autoNextMs } from './auto';
 import { applyStateEdit, resetGame, saveControl, setData, undoControl } from './store';
-import { everyoneOf, friendsOf, isFixed, removeFromControl, renameInState, validateNewName } from './roster';
+import { everyoneOf, friendsOf, isFixed, nameHasHistory, removeFromControl, renameInState, rosterLocked, turnHandOff, validateNewName } from './roster';
 import { runTestAction } from '@/test-mode/actions'; // TEST-MODE
 import { Control, DrinkLevel, GameState, GROOM, Letter, LETTERS, R1BonusGuess, R1Guess, R3Lifelines, RoundNo } from './types';
 
@@ -116,17 +116,10 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       const t = round === 5 ? r5Turn(s, q) : r6Turn(s, q);
       if (!t) fail('No turn running');
       const cur = round === 5 ? (t as { giver: string }).giver : (t as { den: string }).den;
-      const pool = everyoneOf(c).filter((n) => isActive(s, n));
-      if (pool.length < 2) fail('Nobody else to hand it to');
-      const at = pool.indexOf(cur);
-      const next = pool[(at + 1) % pool.length] === cur ? pool[0] : pool[(at + 1) % pool.length];
-      if (round === 6) {
-        await setData(`a6:${q}`, null);
-        return setData(`t6:${q}`, { ...t, den: next });
-      }
-      await setData(`c5:${q}`, null);
-      await setData(`a5:${q}:${next}`, null);
-      return setData(`t5:${q}`, { ...t, giver: next });
+      const writes = turnHandOff(s, cur);
+      if (!writes.length) fail('Nobody else to hand it to');
+      for (const [k, v] of writes) await setData(k, v);
+      return;
     }
     case 'r5End': { needAdmin(); return setControl({ stage: 'final', overlay: null }); }
     case 'r6Guess': {
@@ -188,6 +181,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
     /* ───── roster (Backstage → Players) ───── */
     case 'rosterAdd': {
       needRosterEditor();
+      const locked = rosterLocked(c); if (locked) fail(locked);
       const name = guard(() => validateNewName(c, str(b.name, 40)));
       return setControl({ roster: [...friendsOf(c), name] });
     }
@@ -198,6 +192,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       if (isFixed(from)) fail(`${from} is fixed in party.config.ts`);
       const to = guard(() => validateNewName(c, str(b.to, 40), from));
       if (to === from) return;
+      if (to.toLowerCase() !== from.toLowerCase() && nameHasHistory(s, to)) fail(`${to} played earlier and still has points. Add them back instead, or pick another name.`);
       return applyStateEdit(s, renameInState(s, from, to));
     }
     case 'rosterRemove': {
@@ -206,6 +201,9 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       if (!friendsOf(c).includes(name)) fail('Unknown player');
       if (isFixed(name)) fail(`${name} is fixed in party.config.ts`);
       if (friendsOf(c).length <= 2) fail('Keep at least 2 players');
+      const locked = rosterLocked(c); if (locked) fail(locked);
+      // If they hold the live clue or are in the Den, hand the turn on so the round doesn't stall.
+      for (const [k, v] of turnHandOff(s, name)) await setData(k, v);
       return saveControl(c, removeFromControl(c, name));
     }
     case 'reset': {
