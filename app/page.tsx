@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { post } from '@/lib/client';
-import { COLOURS, EVERYONE, GROOM } from '@/lib/types';
+import { COLOURS, DEFAULT_FRIENDS, GROOM } from '@/lib/types';
 import { Toast } from '@/components/ui';
 import { uploadSelfie } from '@/lib/selfie';
 
 export default function Join() {
   const router = useRouter();
   const [me, setMe] = useState<string | null>(null);
+  // The host can add, rename and remove players in Backstage, so the list comes from the server.
+  const [everyone, setEveryone] = useState<string[]>([...DEFAULT_FRIENDS, GROOM]);
   const [name, setName] = useState<string | null>(null);
   const [colour, setColour] = useState(COLOURS[1]);
   const [pin, setPin] = useState('');
@@ -20,7 +22,10 @@ export default function Join() {
   useEffect(() => {
     fetch('/api/state?view=play', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j) => setMe(j.view?.me ?? null))
+      .then((j) => {
+        setMe(j.view?.me ?? null);
+        if (Array.isArray(j.view?.players)) setEveryone(j.view.players.map((p: { name: string }) => p.name));
+      })
       .catch(() => {});
   }, []);
   useEffect(() => {
@@ -64,7 +69,7 @@ export default function Join() {
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700 }}>{me ? 'Not you? Pick your name' : 'Who are you?'}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-          {EVERYONE.map((n) => {
+          {everyone.map((n) => {
             const on = name === n;
             const g = n === GROOM;
             return (

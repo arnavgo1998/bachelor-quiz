@@ -1,5 +1,6 @@
 import { isRevealed, participants, r1GroomList, r1Guess, r1Turn, r2Answer, r3FiftyRemoves, r3Status } from '@/lib/logic';
-import { GameState, GROOM, Letter, LETTERS, PLAYERS, R3Lifelines } from '@/lib/types';
+import { GameState, GROOM, Letter, LETTERS, R3Lifelines } from '@/lib/types';
+import { friendsOf } from '@/lib/roster';
 
 /**
  * Rehearsal bots. Given the game state, decide what the bots would do right now.
@@ -33,14 +34,14 @@ export function decideBots(s: GameState): BotMove[] {
     if (list) {
       const t = r1Turn(s, q);
       if (t.turn && isBot(t.turn) && chance(0.45)) {
-        const taken = new Set(PLAYERS.map((p) => r1Guess(s, q, p)).filter((g) => g?.judged && g.match > 0).map((g) => g!.match));
+        const taken = new Set(friendsOf(c).map((p) => r1Guess(s, q, p)).filter((g) => g?.judged && g.match > 0).map((g) => g!.match));
         const open = list.map((x, i) => ({ x, rank: i + 1 })).filter((o) => !taken.has(o.rank));
         const guess = open.length && chance(0.55) ? pick(open).x.toLowerCase() : pick(WRONG);
         moves.push({ name: t.turn, type: 'r1Guess', payload: { guess } });
       }
       if (t.pending && isBot(GROOM) && chance(0.6)) {
         const g = t.pending.guess.trim().toLowerCase();
-        const taken = new Set(PLAYERS.map((p) => r1Guess(s, q, p)).filter((x) => x?.judged && x.match > 0).map((x) => x!.match));
+        const taken = new Set(friendsOf(c).map((p) => r1Guess(s, q, p)).filter((x) => x?.judged && x.match > 0).map((x) => x!.match));
         const hit = list.findIndex((x, i) => !taken.has(i + 1) && (x.toLowerCase() === g || x.toLowerCase().includes(g) || g.includes(x.toLowerCase())));
         moves.push({ name: GROOM, type: 'g1Judge', payload: { name: t.pending.name, match: hit >= 0 ? hit + 1 : 0 } });
       }
@@ -55,7 +56,7 @@ export function decideBots(s: GameState): BotMove[] {
       moves.push({ name: GROOM, type: 'g2Lock', payload: { value: answer } });
     }
     const base = answer ?? 50;
-    for (const n of PLAYERS) {
+    for (const n of friendsOf(c)) {
       if (!isBot(n) || s.data[`a2:${q}:${n}`] !== undefined || !chance(0.3)) continue;
       const raw = Math.max(0, base * (0.45 + Math.random() * 0.8)); // roughly a third go bust
       const capped = Math.min(raw, qq?.max ?? Infinity);

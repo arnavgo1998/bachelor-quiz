@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { ActionError, runAction } from '@/lib/actions';
 import { loadState, savePhoto, setData, setPlayer } from '@/lib/store';
-import { COLOURS, EVERYONE, GROOM } from '@/lib/types';
+import { COLOURS, GROOM } from '@/lib/types';
+import { everyoneOf } from '@/lib/roster';
 import { decideBots, robotFace } from './bots';
 
 /**
@@ -19,7 +20,7 @@ export async function POST() {
   for (const m of decideBots(s).slice(0, 2)) {
     try {
       if (m.type === 'join') {
-        const colour = COLOURS[EVERYONE.indexOf(m.name) % COLOURS.length];
+        const colour = COLOURS[Math.max(0, everyoneOf(s.control).indexOf(m.name)) % COLOURS.length];
         const photo = randomBytes(8).toString('hex');
         await savePhoto(photo, robotFace(m.name, colour));
         await setPlayer({ name: m.name, colour, joinedAt: Date.now(), photo, bot: true });

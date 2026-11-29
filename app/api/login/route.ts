@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_PASSWORD, adminCookie, cookieOpts, GROOM_PIN, whoCookie } from '@/lib/auth';
-import { setPlayer } from '@/lib/store';
-import { COLOURS, EVERYONE, GROOM } from '@/lib/types';
+import { everyoneOf } from '@/lib/roster';
+import { loadState, setPlayer } from '@/lib/store';
+import { COLOURS, GROOM } from '@/lib/types';
 
 export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}));
@@ -12,10 +13,13 @@ export async function POST(req: NextRequest) {
     return res;
   }
   const name = String(b.name ?? '');
-  if (!EVERYONE.includes(name)) return NextResponse.json({ error: 'Pick your name' }, { status: 400 });
+  const s = await loadState();
+  const everyone = everyoneOf(s.control);
+  if (!everyone.includes(name)) return NextResponse.json({ error: 'Pick your name' }, { status: 400 });
   if (name === GROOM && String(b.pin ?? '') !== GROOM_PIN()) return NextResponse.json({ error: 'Wrong groom PIN' }, { status: 401 });
-  const colour = COLOURS.includes(b.colour) ? b.colour : COLOURS[EVERYONE.indexOf(name) % COLOURS.length];
-  await setPlayer({ name, colour, joinedAt: Date.now() });
+  const colour = COLOURS.includes(b.colour) ? b.colour : COLOURS[everyone.indexOf(name) % COLOURS.length];
+  // Keep a selfie from before (a rename, or rejoining on a new phone).
+  await setPlayer({ ...s.players[name], name, colour, joinedAt: s.players[name]?.joinedAt ?? Date.now() });
   const res = NextResponse.json({ ok: true });
   res.cookies.set('uq_who', whoCookie(name), cookieOpts);
   return res;

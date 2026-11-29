@@ -5,9 +5,10 @@ import { FUNNY_CAP, isRevealed, participants, qKey, r1AutoMatch, r1BonusGuesses,
 import { r5NewTurn, r5Turn, r5TurnCount } from './r5';
 import { r6NewTurn, r6Turn, r6TurnCount } from './r6';
 import { AUTO_NEXT_MS, isActive } from './auto';
-import { resetGame, saveControl, setData, undoControl } from './store';
+import { applyStateEdit, resetGame, saveControl, setData, undoControl } from './store';
+import { everyoneOf, friendsOf, isFixed, removeFromControl, renameInState, validateNewName } from './roster';
 import { runTestAction } from '@/test-mode/actions'; // TEST-MODE
-import { Control, DrinkLevel, EVERYONE, GameState, GROOM, Letter, LETTERS, PLAYERS, R1BonusGuess, R1Guess, R3Lifelines, RoundNo } from './types';
+import { Control, DrinkLevel, GameState, GROOM, Letter, LETTERS, R1BonusGuess, R1Guess, R3Lifelines, RoundNo } from './types';
 
 export class ActionError extends Error {}
 const fail = (msg: string): never => { throw new ActionError(msg); };
@@ -25,11 +26,15 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
   const { round, q } = c;
   const live = c.stage === 'question';
   const revealed = isRevealed(c, round, q);
-  const me = id.name;
+  // A signed cookie for someone the host has since removed or renamed no longer plays.
+  const me = id.name && everyoneOf(c).includes(id.name) ? id.name : null;
+  const inGame = id.name !== null && me === null;
 
   const needAdmin = () => { if (!id.isAdmin) fail('Host login needed'); };
   const needGroom = () => { if (!id.isGroom) fail('Only the groom can do that'); };
-  const needPlayer = () => { if (!me) fail('Join the game first'); return me!; };
+  const needPlayer = () => { if (!me) fail(inGame ? 'You’re not in the game any more. Ask the host to add you back.' : 'Join the game first'); return me!; };
+  const needRosterEditor = () => { if (!id.isSuper && id.crew !== PARTY.host) fail(`Only ${PARTY.host} can change the players`); };
+  const guard = <T,>(f: () => T): T => { try { return f(); } catch (e) { return fail((e as Error).message); } };
   const needLive = (r: RoundNo) => { if (round !== r || !live || revealed) fail('Too late, that question is closed'); };
   const setControl = (patch: Partial<Control>) => saveControl(c, { ...c, ...patch });
   const nextAt = () => (c.auto === false ? null : Date.now() + (AUTO_NEXT_MS[round] ?? 14000));
@@ -101,7 +106,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
     case 'away': {
       needAdmin();
       const name = str(b.name);
-      if (![...PLAYERS, GROOM].includes(name)) fail('Unknown player');
+      if (!everyoneOf(c).includes(name)) fail('Unknown player');
       return setData(`away:${name}`, b.on ? 1 : null);
     }
     case 'skipPerson': {
@@ -111,7 +116,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       const t = round === 5 ? r5Turn(s, q) : r6Turn(s, q);
       if (!t) fail('No turn running');
       const cur = round === 5 ? (t as { giver: string }).giver : (t as { den: string }).den;
-      const pool = EVERYONE.filter((n) => isActive(s, n));
+      const pool = everyoneOf(c).filter((n) => isActive(s, n));
       if (pool.length < 2) fail('Nobody else to hand it to');
       const at = pool.indexOf(cur);
       const next = pool[(at + 1) % pool.length] === cur ? pool[0] : pool[(at + 1) % pool.length];
@@ -140,7 +145,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       needAdmin();
       const r = numIn(b.round, 3, 4) as 3 | 4;
       const name = b.name === null ? null : str(b.name);
-      if (name !== null && !PLAYERS.includes(name as (typeof PLAYERS)[number])) fail('Pick one of the boys');
+      if (name !== null && !friendsOf(c).includes(name)) fail('Pick one of the boys');
       return setControl({ sitOut: { ...c.sitOut, [r]: name } });
     }
     case 'partnerCall': {
@@ -158,7 +163,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
     case 'adjust': {
       needAdmin();
       const name = str(b.name);
-      if (!PLAYERS.includes(name as (typeof PLAYERS)[number])) fail('Unknown player');
+      if (!friendsOf(c).includes(name)) fail('Unknown player');
       const cur = (s.data[`adj:${name}`] as number | undefined) ?? 0;
       return setData(`adj:${name}`, cur + numIn(b.delta, -50, 50));
     }
@@ -180,6 +185,29 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       needAdmin();
       return setControl({ volume: Math.round(numIn(b.volume, 0, 1) * 100) / 100 });
     }
+    /* ───── roster (Backstage → Players) ───── */
+    case 'rosterAdd': {
+      needRosterEditor();
+      const name = guard(() => validateNewName(c, str(b.name, 40)));
+      return setControl({ roster: [...friendsOf(c), name] });
+    }
+    case 'rosterRename': {
+      needRosterEditor();
+      const from = str(b.from, 40);
+      if (!friendsOf(c).includes(from)) fail('Unknown player');
+      if (isFixed(from)) fail(`${from} is fixed in party.config.ts`);
+      const to = guard(() => validateNewName(c, str(b.to, 40), from));
+      if (to === from) return;
+      return applyStateEdit(s, renameInState(s, from, to));
+    }
+    case 'rosterRemove': {
+      needRosterEditor();
+      const name = str(b.name, 40);
+      if (!friendsOf(c).includes(name)) fail('Unknown player');
+      if (isFixed(name)) fail(`${name} is fixed in party.config.ts`);
+      if (friendsOf(c).length <= 2) fail('Keep at least 2 players');
+      return saveControl(c, removeFromControl(c, name));
+    }
     case 'reset': {
       needAdmin();
       if (!id.isSuper && id.crew !== PARTY.host) fail(`Only ${PARTY.host} can reset the game`);
@@ -192,7 +220,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       needGroom(); needLive(1);
       const list = Array.isArray(b.answers) ? b.answers.map((x) => str(x, 40)) : [];
       if (list.length !== 6 || list.some((x) => !x)) fail('Fill in all 6');
-      if (PLAYERS.some((p) => r1Guess(s, q, p))) fail('Guessing has started, your list is locked');
+      if (friendsOf(c).some((p) => r1Guess(s, q, p))) fail('Guessing has started, your list is locked');
       return setData(`g1:${q}`, list);
     }
     case 'g1Edit': {

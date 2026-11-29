@@ -2,7 +2,7 @@
 import { CALL_WHO } from '@/party.config';
 import { useEffect, useState } from 'react';
 import { ROMAN, ROUND_NAMES } from '@/lib/client';
-import { GROOM, PLAYERS } from '@/lib/types';
+import { GROOM } from '@/lib/types';
 import type { View } from '@/lib/view';
 import { Avatar, GlassIcon, PhoneIcon } from '../ui';
 
@@ -34,7 +34,7 @@ function primary(view: View): { label: string; hint?: string } {
 function Waiting({ view }: { view: View }) {
   let of: string[] = [];
   let done: string[] = [];
-  if (view.r2) { of = [...PLAYERS]; done = view.r2.locked; }
+  if (view.r2) { of = view.players.filter((x) => x.name !== GROOM).map((x) => x.name); done = view.r2.locked; }
   if (view.r3) { of = view.r3.statuses.filter((s) => s.status === 'climbing').map((s) => s.name); done = view.r3.locked.filter((n) => of.includes(n)); }
   if (view.r4) { of = view.r4.participants; done = view.r4.locked; }
   if (view.r5) { of = view.players.filter((x) => x.joined && x.name !== view.r5!.giver).map((x) => x.name); done = view.r5.locked; }
@@ -54,7 +54,7 @@ export function ShowPanel({ view, act, busy }: { view: View; act: Act; busy: boo
   const live = view.stage === 'question' || view.stage === 'reveal';
   const qm = r === 3 || r === 4 ? view.sitOut[r] : null;
   const [vol, setVol] = useState(view.volume);
-  const now = live ? view.r1?.prompt ?? view.r2?.question ?? view.r3?.question ?? (view.r4 ? `Photo ${view.q + 1}` : view.r6 ? `${view.r6.domain} · ${view.r6.den} is in the den` : view.r5 ? `${view.r5.left} ↔ ${view.r5.right} · ${view.r5.giver} gives the clue${view.r5.clue ? `: “${view.r5.clue}”` : ''}` : '') : view.stage === 'intro' ? ROUND_NAMES[r] : view.stage === 'lobby' ? `${view.players.filter((x) => x.joined).length} of 7 have joined` : `Leader: ${view.scores.rows[0]?.name ?? '—'}`;
+  const now = live ? view.r1?.prompt ?? view.r2?.question ?? view.r3?.question ?? (view.r4 ? `Photo ${view.q + 1}` : view.r6 ? `${view.r6.domain} · ${view.r6.den} is in the den` : view.r5 ? `${view.r5.left} ↔ ${view.r5.right} · ${view.r5.giver} gives the clue${view.r5.clue ? `: “${view.r5.clue}”` : ''}` : '') : view.stage === 'intro' ? ROUND_NAMES[r] : view.stage === 'lobby' ? `${view.players.filter((x) => x.joined).length} of ${view.players.length} have joined` : `Leader: ${view.scores.rows[0]?.name ?? '—'}`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -74,7 +74,7 @@ export function ShowPanel({ view, act, busy }: { view: View; act: Act; busy: boo
           <span style={{ fontWeight: 800 }}>Quizmaster this round (sits out, gets the average)</span>
           <select className="field" style={{ height: 50, fontSize: 18 }} value={qm ?? ''} onChange={(e) => act('sitOut', { round: r, name: e.target.value || null })}>
             <option value="">Nobody, everyone plays</option>
-            {PLAYERS.map((n) => <option key={n} value={n}>{n}</option>)}
+            {view.players.filter((x) => x.name !== GROOM).map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
           </select>
           <span className="muted" style={{ fontSize: 13 }}>{GROOM} plays this round.</span>
         </label>

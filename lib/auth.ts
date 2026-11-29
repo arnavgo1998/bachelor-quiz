@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { PARTY } from '@/party.config';
-import { CREW, CrewName, EVERYONE, GROOM } from './types';
+import { CREW, CrewName, GROOM } from './types';
 
 export const ADMIN_PASSWORD = () => process.env.ADMIN_PASSWORD || 'quizmaster';
 export const GROOM_PIN = () => process.env.GROOM_PIN || '1234';
@@ -51,7 +51,8 @@ export function identify(req: NextRequest): Identity {
   if (who) {
     const i = who.lastIndexOf('.');
     const n = decodeURIComponent(who.slice(0, i));
-    if (EVERYONE.includes(n) && same(who.slice(i + 1), sign('who:' + n))) name = n;
+    // The signature proves we issued it. Whether that person is still in the game is checked against the roster by each action and view.
+    if (n && same(who.slice(i + 1), sign('who:' + n))) name = n;
   }
   const a = req.cookies.get('uq_admin')?.value;
   const isSuper = !!a && same(a, adminCookie());

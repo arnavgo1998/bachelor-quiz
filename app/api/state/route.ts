@@ -1,3 +1,4 @@
+import { everyoneOf } from '@/lib/roster';
 import { NextRequest } from 'next/server';
 import { identify } from '@/lib/auth';
 import { claimRequest, getVersion, loadControl, loadState } from '@/lib/store';
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ same: true }, { headers: { 'Cache-Control': 'no-store' } });
   }
   const s = await loadState();
-  const me = role === 'tv' || role === 'host' ? null : id.name;
+  // Someone the host removed or renamed is shown the join screen again.
+  const me = role === 'tv' || role === 'host' || !id.name || !everyoneOf(s.control).includes(id.name) ? null : id.name;
   return Response.json({ view: buildView(s, role, me, id.isAdmin, id.crew), k: myKey }, { headers: { 'Cache-Control': 'no-store' } });
 }

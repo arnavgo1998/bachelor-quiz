@@ -1,7 +1,7 @@
 'use client';
 import { CALL_WHO, PARTY } from '@/party.config';
 import { useState } from 'react';
-import { GROOM, PLAYERS } from '@/lib/types';
+import { GROOM } from '@/lib/types';
 import type { View } from '@/lib/view';
 import { Avatar } from '@/components/ui';
 
@@ -11,7 +11,7 @@ const TESTERS = [PARTY.host, PARTY.setters[3], PARTY.setters[4]].filter(Boolean)
 /** Rehearsal controls: pick who's human, bots play everyone else. */
 export function TestPanel({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
   const [confirm, setConfirm] = useState(false);
-  const everyone = [...PLAYERS, GROOM];
+  const everyone = view.players.map((p) => p.name);
   const bots = new Set(view.bots);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

@@ -162,13 +162,24 @@ export async function saveControl(prev: Control, next: Control) {
 export async function undoControl(): Promise<boolean> {
   const prev = await db().lpop(K.history);
   if (!prev) return false;
-  await db().set(K.control, prev);
+  // The roster sits outside undo: undoing a question must not bring back a removed or old name.
+  const current = parse<Partial<Control>>(await db().get(K.control), {});
+  await db().set(K.control, JSON.stringify({ ...parse<Partial<Control>>(prev, {}), roster: current.roster ?? null }));
   await bump();
   return true;
 }
 export async function setData(field: string, value: unknown) {
   if (value === null || value === undefined) await db().hdel(K.data, field);
   else await db().hset(K.data, field, JSON.stringify(value));
+  await bump();
+}
+/** Writes a whole-state edit (a rename) as the minimal set of hash changes, then the control. */
+export async function applyStateEdit(prev: GameState, next: { data: Record<string, unknown>; players: Record<string, Player>; control: Control }) {
+  for (const k of Object.keys(prev.data)) if (!(k in next.data)) await db().hdel(K.data, k);
+  for (const [k, v] of Object.entries(next.data)) if (JSON.stringify(prev.data[k]) !== JSON.stringify(v)) await db().hset(K.data, k, JSON.stringify(v));
+  for (const k of Object.keys(prev.players)) if (!(k in next.players)) await db().hdel(K.players, k);
+  for (const [k, v] of Object.entries(next.players)) if (JSON.stringify(prev.players[k]) !== JSON.stringify(v)) await db().hset(K.players, k, JSON.stringify(v));
+  await db().set(K.control, JSON.stringify(next.control));
   await bump();
 }
 export async function setPlayer(p: Player) {
@@ -198,11 +209,12 @@ export async function claimRequest(rid: string) {
   return db().claim(P + 'rid:' + rid, 120);
 }
 
-/** Wipes the game (answers, players, control) but keeps the questions and photos. */
+/** Wipes the game (answers, players, control) but keeps the questions, photos and the edited roster. */
 export async function resetGame() {
+  const current = parse<Partial<Control>>(await db().get(K.control), {});
   await db().del(K.data);
   await db().del(K.players);
   await db().del(K.history);
-  await db().set(K.control, JSON.stringify(INITIAL_CONTROL));
+  await db().set(K.control, JSON.stringify({ ...INITIAL_CONTROL, roster: current.roster ?? null }));
   await bump();
 }
