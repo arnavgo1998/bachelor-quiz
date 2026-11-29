@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeScores, drinksNow, r1BonusPoints, r1FoundBy, r1AutoMatch, r1Order, nextRound, r1Turn, sameAnswer, r2Result, r3FiftyRemoves, r3Status, r4Points } from './logic';
 import { DEFAULT_FRIENDS, GameState, GROOM, INITIAL_CONTROL } from './types';
 import { everyoneOf, friendsOf, mergeRosterFields, nameHasHistory, removeFromControl, renameInState, rosterLocked, turnHandOff, validateNewName } from './roster';
-import { autoNextMs, everyoneIn } from './auto';
+import { autoNextMs, bonusDue, everyoneIn } from './auto';
 
 const PLAYERS = DEFAULT_FRIENDS;
 import { r5NewTurn } from './r5';
@@ -353,5 +353,25 @@ describe('rename write', () => {
     const renamed = { ...INITIAL_CONTROL, stage: 'reveal' as const, round: 2 as const, q: 2, roster: ['Arjun', 'Kabbu'], sitOut: { 3: 'Kabbu' } };
     const m = mergeRosterFields(latest, renamed);
     expect(m).toMatchObject({ stage: 'question', q: 3, roster: ['Arjun', 'Kabbu'], sitOut: { 3: 'Kabbu' } });
+  });
+});
+
+describe('auto pilot: Feud bonus', () => {
+  const list = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const allTurns = (match: (i: number) => number) =>
+    Object.fromEntries(PLAYERS.map((p, i) => [`a1:0:${p}`, { guess: 'x', at: i, judged: true, match: match(i) }]));
+  const live = { ...INITIAL_CONTROL, stage: 'question' as const, round: 1 as const, q: 0 };
+  it('is due once every turn is judged and tiles are still hidden', () => {
+    expect(bonusDue(state({ control: live, data: { 'g1:0': list, ...allTurns((i) => (i === 0 ? 1 : 0)) } }))).toBe(true);
+  });
+  it('is not due while turns remain, once it has started, or with auto pilot off', () => {
+    const base: Record<string, unknown> = { 'g1:0': list, ...allTurns(() => 0) };
+    const missingOne = { ...base }; delete missingOne[`a1:0:${PLAYERS[5]}`];
+    expect(bonusDue(state({ control: live, data: missingOne }))).toBe(false);
+    expect(bonusDue(state({ control: live, data: { ...base, 'b1on:0': 1 } }))).toBe(false);
+    expect(bonusDue(state({ control: { ...live, auto: false }, data: base }))).toBe(false);
+  });
+  it('is not due when the whole board was found in the turns', () => {
+    expect(bonusDue(state({ control: live, data: { 'g1:0': list, ...allTurns((i) => i + 1) } }))).toBe(false);
   });
 });

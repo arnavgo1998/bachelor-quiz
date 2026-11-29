@@ -4,6 +4,7 @@ import { loadState, savePhoto, setData, setPlayer } from '@/lib/store';
 import { COLOURS, GROOM } from '@/lib/types';
 import { everyoneOf } from '@/lib/roster';
 import { decideBots, robotFace } from './bots';
+import { autoRevealIfReady } from '@/lib/autopilot';
 
 /**
  * One "tick" of the rehearsal bots. The TV (and Backstage) call this every ~1.5s while test mode is on.
@@ -33,5 +34,7 @@ export async function POST() {
       if (!(e instanceof ActionError)) console.error(e);
     }
   }
+  // A bot may have sent the last answer: let auto pilot act, same as after a phone's answer.
+  if (done.length) await autoRevealIfReady();
   return Response.json({ ok: true, done });
 }

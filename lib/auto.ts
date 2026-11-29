@@ -1,4 +1,4 @@
-import { isRevealed, participants, r2Answer, r2Guesses, r3Status } from './logic';
+import { isRevealed, participants, r1BonusOn, r1Found, r1Turn, r2Answer, r2Guesses, r3Status } from './logic';
 import { r5Turn } from './r5';
 import { GameState } from './types';
 import { everyoneOf, friendsOf } from './roster';
@@ -45,4 +45,11 @@ export function autoNextMs(s: GameState): number {
     return Math.max(AUTO_NEXT_MS[2], 1700 + n * 650 + 300 + 2500 + 7000); // matches ClosestReveal's timeline in components/tv/rounds.tsx
   }
   return AUTO_NEXT_MS[r] ?? 14000;
+}
+
+/** Feud: every turn is judged and tiles are still hidden, so auto pilot starts the fastest-finger bonus. */
+export function bonusDue(s: GameState): boolean {
+  const c = s.control;
+  if (c.auto === false || c.round !== 1 || c.stage !== 'question' || isRevealed(c, 1, c.q)) return false;
+  return r1Turn(s, c.q).done && !r1BonusOn(s, c.q) && Object.keys(r1Found(s, c.q)).length < 6;
 }

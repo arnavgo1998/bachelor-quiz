@@ -29,7 +29,7 @@ The laptop shows `/tv`, cast to the TV. Everyone scans a QR code and plays on th
 The TV keeps a running scoreboard across every round played. Rounds can be skipped and played later, and V and VI run until you end them.
 
 **Things that came from playing it live:**
-- **Auto pilot:** when everyone awake has answered, it reveals on its own, then moves on 7 seconds after the reveal. You can hold or switch it off.
+- **Auto pilot:** when everyone awake has answered, it reveals on its own, then moves on 7 seconds after the reveal. In the Feud it starts the fastest-finger bonus once every turn is judged. You can hold or switch it off.
 - **Asleep switch:** mark someone as asleep and the game stops waiting for them.
 - **Skip the clue giver or den person** if they've wandered off.
 - **Drinking dial (Off / Sips / Shots):** the TV calls out who drinks and why. Missing by a mile, falling down the ladder, the groom getting his own answers wrong.
