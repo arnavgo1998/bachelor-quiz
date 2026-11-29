@@ -1,0 +1,36 @@
+import { randomBytes } from 'node:crypto';
+import { ActionError, runAction } from '@/lib/actions';
+import { loadState, savePhoto, setData, setPlayer } from '@/lib/store';
+import { COLOURS, EVERYONE, GROOM } from '@/lib/types';
+import { decideBots, robotFace } from './bots';
+
+/**
+ * One "tick" of the rehearsal bots. The TV (and Backstage) call this every ~1.5s while test mode is on.
+ * Does nothing unless test mode is on, so it's harmless if anyone else calls it.
+ */
+export async function POST() {
+  const s = await loadState();
+  if (!s.control.testMode) return Response.json({ ok: true, idle: true });
+  const last = Number(s.data['bot:tick'] ?? 0);
+  if (Date.now() - last < 900) return Response.json({ ok: true, skipped: true });
+  await setData('bot:tick', Date.now());
+
+  const done: string[] = [];
+  for (const m of decideBots(s).slice(0, 2)) {
+    try {
+      if (m.type === 'join') {
+        const colour = COLOURS[EVERYONE.indexOf(m.name) % COLOURS.length];
+        const photo = randomBytes(8).toString('hex');
+        await savePhoto(photo, robotFace(m.name, colour));
+        await setPlayer({ name: m.name, colour, joinedAt: Date.now(), photo, bot: true });
+      } else if ('payload' in m) {
+        const fresh = await loadState(); // state may have moved since we decided
+        await runAction(fresh, { name: m.name, isGroom: m.name === GROOM, isAdmin: false, isSuper: false, crew: null }, { type: m.type, ...m.payload });
+      }
+      done.push(`${m.name}:${m.type}`);
+    } catch (e) {
+      if (!(e instanceof ActionError)) console.error(e);
+    }
+  }
+  return Response.json({ ok: true, done });
+}

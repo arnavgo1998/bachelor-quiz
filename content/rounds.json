@@ -1,0 +1,28 @@
+{
+  "r1": {
+    "prompts": [
+      { "prompt": "Dev's top 6 favourite foods, ranked" },
+      { "prompt": "Top 6 things Dev says when he's drunk" },
+      { "prompt": "Dev walks into a Chinese restaurant. What are his top 6 orders?" },
+      { "prompt": "Top 6 things that annoy Dev the most" },
+      { "prompt": "Dev's top 6 dream holiday destinations" },
+      { "prompt": "Top 6 songs Dev would put on at a party", "spare": true },
+      { "prompt": "Top 6 things Dev would save in a fire", "spare": true }
+    ]
+  },
+  "r2": {
+    "questions": [
+      { "question": "How many countries has Dev been to?" },
+      { "question": "How many minutes late was Dev to his own engagement?", "unit": "min" },
+      { "question": "How much did Dev spend on his most expensive impulse buy?", "prefix": "₹" },
+      { "question": "How many unread emails does Dev have right now?" },
+      { "question": "How many times has Dev changed jobs?" },
+      { "question": "What was Dev's CGPA in college?", "max": 10, "decimal": true },
+      { "question": "What's Dev's Uber rating?", "max": 5, "decimal": true },
+      { "question": "How many push-ups can Dev do in one go?" },
+      { "question": "How many hours did Dev sleep last night?", "unit": "hrs", "spare": true }
+    ]
+  },
+  "r3": { "questions": [] },
+  "r4": { "photos": [] }
+}
