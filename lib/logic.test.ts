@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeScores, drinksNow, r1BonusPoints, r1FoundBy, r1AutoMatch, r1Order, nextRound, r1Turn, sameAnswer, r2Result, r3FiftyRemoves, r3Status, r4Points } from './logic';
 import { DEFAULT_FRIENDS, GameState, GROOM, INITIAL_CONTROL } from './types';
 import { everyoneOf, friendsOf, removeFromControl, renameInState, validateNewName } from './roster';
-import { everyoneIn } from './auto';
+import { autoNextMs, everyoneIn } from './auto';
 
 const PLAYERS = DEFAULT_FRIENDS;
 import { r5NewTurn } from './r5';
@@ -297,5 +297,16 @@ describe('roster', () => {
     });
     s.players = { Arjun: { name: 'Arjun', colour: 'a', joinedAt: 1 }, Kabir: { name: 'Kabir', colour: 'a', joinedAt: 1 }, Neil: { name: 'Neil', colour: 'a', joinedAt: 1 } };
     expect(everyoneIn(s)).toBe(true);
+  });
+});
+
+describe('auto pilot timing', () => {
+  it('waits for the whole Don\'t Go Over reveal plus 7 seconds, however many guessed', () => {
+    const names = Array.from({ length: 11 }, (_, i) => `P${i}`);
+    const data: Record<string, unknown> = {};
+    names.forEach((n, i) => { data[`a2:0:${n}`] = i; });
+    const s = state({ control: { ...INITIAL_CONTROL, stage: 'question', round: 2, q: 0, roster: names }, data });
+    expect(autoNextMs(s)).toBeGreaterThanOrEqual(1700 + 11 * 650 + 300 + 2500 + 7000);
+    expect(autoNextMs(state({ control: { ...INITIAL_CONTROL, round: 6 } }))).toBe(10500);
   });
 });

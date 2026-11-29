@@ -4,7 +4,7 @@ import { Identity } from './auth';
 import { FUNNY_CAP, isRevealed, participants, qKey, r1AutoMatch, r1BonusGuesses, r1BonusOn, r1Found, r1FunnyCount, r1GroomList, r1Guess, r1Turn, r2Answer, r3FiftyRemoves, r3Status, nextRound, roundLength } from './logic';
 import { r5NewTurn, r5Turn, r5TurnCount } from './r5';
 import { r6NewTurn, r6Turn, r6TurnCount } from './r6';
-import { AUTO_NEXT_MS, isActive } from './auto';
+import { autoNextMs, isActive } from './auto';
 import { applyStateEdit, resetGame, saveControl, setData, undoControl } from './store';
 import { everyoneOf, friendsOf, isFixed, removeFromControl, renameInState, validateNewName } from './roster';
 import { runTestAction } from '@/test-mode/actions'; // TEST-MODE
@@ -37,7 +37,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
   const guard = <T,>(f: () => T): T => { try { return f(); } catch (e) { return fail((e as Error).message); } };
   const needLive = (r: RoundNo) => { if (round !== r || !live || revealed) fail('Too late, that question is closed'); };
   const setControl = (patch: Partial<Control>) => saveControl(c, { ...c, ...patch });
-  const nextAt = () => (c.auto === false ? null : Date.now() + (AUTO_NEXT_MS[round] ?? 14000));
+  const nextAt = () => (c.auto === false ? null : Date.now() + autoNextMs(s));
   if (await runTestAction(s, id, b, { setControl, needAdmin, fail })) return; // TEST-MODE
 
   switch (b.type) {

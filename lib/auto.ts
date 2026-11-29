@@ -1,4 +1,4 @@
-import { isRevealed, participants, r2Answer, r3Status } from './logic';
+import { isRevealed, participants, r2Answer, r2Guesses, r3Status } from './logic';
 import { r5Turn } from './r5';
 import { GameState } from './types';
 import { everyoneOf, friendsOf } from './roster';
@@ -36,3 +36,13 @@ export function everyoneIn(s: GameState): boolean {
 export const AUTO_NEXT_MS: Record<number, number> = { 1: 12000, 2: 17000, 3: 11000, 4: 11000, 5: 12000, 6: 10500 };
 
 export const AUTO_ID = { name: null, isGroom: false, isAdmin: true, isSuper: false, crew: null };
+
+/** How long after a reveal auto pilot moves on. Don't Go Over reveals one guess at a time, so it grows with the room. */
+export function autoNextMs(s: GameState): number {
+  const r = s.control.round;
+  if (r === 2) {
+    const n = Object.keys(r2Guesses(s, s.control.q)).length;
+    return Math.max(AUTO_NEXT_MS[2], 1700 + n * 650 + 300 + 2500 + 7000); // matches ClosestReveal's timeline in components/tv/rounds.tsx
+  }
+  return AUTO_NEXT_MS[r] ?? 14000;
+}

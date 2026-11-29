@@ -322,7 +322,7 @@ export function TvKbc({ view }: { view: View }) {
             return (
               <span key={s.name} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, opacity: off ? 0.45 : 1, transition: 'opacity .5s' }}>
                 <span style={{ position: 'relative' }}>
-                  <Avatar view={view} name={s.name} size={52} ring={locked ? 'var(--gold)' : s.status === 'won' ? 'var(--green)' : undefined} />
+                  <Avatar view={view} name={s.name} size={r3.statuses.length > 12 ? 40 : 52} ring={locked ? 'var(--gold)' : s.status === 'won' ? 'var(--green)' : undefined} />
                   {settled && r3.revealed && s.fellAt === view.q && s.status === 'climbing' && <span className="stamp" style={{ position: 'absolute', left: -6, top: 14, fontSize: 13, fontWeight: 900, color: '#fff', background: 'var(--red)', padding: '1px 6px', borderRadius: 4 }}>FELL</span>}
                   {settled && s.status === 'out' && <span className="stamp" style={{ position: 'absolute', left: -6, top: 14, fontSize: 13, fontWeight: 900, color: '#fff', background: 'var(--red)', padding: '1px 6px', borderRadius: 4 }}>OUT</span>}
                   {settled && s.status === 'walked' && <span className="stamp" style={{ position: 'absolute', left: -8, top: 14, fontSize: 12, fontWeight: 900, color: 'var(--kbc-2)', background: 'var(--lav)', padding: '1px 5px', borderRadius: 4 }}>WALKED</span>}
@@ -455,6 +455,8 @@ const wedge = (v: number, b: number) => {
 
 export function TvMeld({ view }: { view: View }) {
   const r5 = view.r5!;
+  // Big groups: tighter result rows so the list still fits beside the dial.
+  const tight = (r5.guesses?.length ?? 0) > 10;
   const step = useSequence(`r5:${view.q}`, [1600, 3100, 4500], r5.revealed);
   const showTarget = r5.revealed && step >= 1;
   const showNeedles = r5.revealed && step >= 2;
@@ -497,12 +499,12 @@ export function TvMeld({ view }: { view: View }) {
             </div>
           </>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'stretch', width: '100%', animation: 'screenIn .4s both' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: tight ? 3 : 5, alignItems: 'stretch', width: '100%', animation: 'screenIn .4s both' }}>
             <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 800, color: 'rgba(255,243,220,0.6)', padding: '0 14px 0 44px' }}><span>Answer: {r5.target}</span><span>said · pts</span></span>
             {(r5.guesses ?? []).map((g) => (
-              <span key={g.name} style={{ display: 'flex', alignItems: 'center', gap: 10, background: g.pts > 0 ? 'rgba(255,182,39,0.18)' : 'rgba(255,243,220,0.07)', borderRadius: 999, padding: '3px 14px 3px 3px', fontSize: 18, fontWeight: 800, opacity: g.pts > 0 ? 1 : 0.7 }}>
-                <Avatar view={view} name={g.name} size={30} /> <span style={{ flexGrow: 1 }}>{g.name}</span>
-                <span className="mono" style={{ fontSize: 17 }}>{g.value}</span>
+              <span key={g.name} style={{ display: 'flex', alignItems: 'center', gap: 10, background: g.pts > 0 ? 'rgba(255,182,39,0.18)' : 'rgba(255,243,220,0.07)', borderRadius: 999, padding: tight ? '1px 12px 1px 2px' : '3px 14px 3px 3px', fontSize: tight ? 15 : 18, fontWeight: 800, opacity: g.pts > 0 ? 1 : 0.7 }}>
+                <Avatar view={view} name={g.name} size={tight ? 22 : 30} /> <span style={{ flexGrow: 1 }}>{g.name}</span>
+                <span className="mono" style={{ fontSize: tight ? 15 : 17 }}>{g.value}</span>
                 <span className="display" style={{ width: 34, textAlign: 'right', color: g.pts > 0 ? 'var(--marigold)' : 'rgba(255,243,220,0.5)' }}>{g.pts > 0 ? `+${g.pts}` : '0'}</span>
               </span>
             ))}

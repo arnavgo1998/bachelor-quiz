@@ -37,7 +37,7 @@ The TV keeps a running scoreboard across every round played. Rounds can be skipp
 ## Make it yours (two files)
 
 1. **`party.config.ts`:**
-   - the groom, his partner and the friends
+   - the groom, his partner and the starting list of friends (you can add, rename or remove people later in Backstage)
    - the host
    - who writes rounds III and IV (they sit out that round and get the average)
    - a name for the KBC round
@@ -65,6 +65,7 @@ Without the database the app still runs, but it forgets everything when Vercel r
   - **Host:** runs the show and edits rounds I and II.
   - **Round III and IV setters:** edit their own round and can run the show.
   - **Groom:** can only fix typos in his own live answers.
+- **Players (Backstage → Scores):** add someone who turned up late, fix a name, or take someone out, mid-party with no redeploy. Up to 16 friends plus the groom. A renamed person taps their new name to rejoin. Someone removed keeps their points if you add them back with the same name. The groom and host are fixed in `party.config.ts`.
 - Questions already shown are locked. Anything after them can be edited mid-game without anyone noticing.
 - Round III comes with a **Write them with Claude** brief: paste it into Claude, then paste the reply back.
 

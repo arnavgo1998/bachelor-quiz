@@ -51,6 +51,9 @@ export function Lobby({ view }: { view: View }) {
     QRCode.toString(window.location.origin, { type: 'svg', margin: 0, color: { dark: '#0B1830', light: '#FFF3DC' } }).then(setQr);
   }, []);
   const joined = view.players.filter((p) => p.joined).length;
+  // More than 12 people: five faces a row, smaller, so the join card still fits the TV.
+  const big = view.players.length > 12;
+  const av = big ? 44 : 60;
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(120% 80% at 30% 100%, #1b2f57 0%, var(--night) 60%)' }}>
       <div className="sun" style={{ position: 'absolute', left: 560, top: 300, width: 420, height: 420, animation: 'floaty 7s ease-in-out infinite' }} />
@@ -83,19 +86,19 @@ export function Lobby({ view }: { view: View }) {
         </div>
         <span className="mono" style={{ fontSize: 15, color: '#4a5468', marginTop: -4 }}>{host}</span>
         <div style={{ height: 2, background: 'rgba(11,24,48,0.12)' }} />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '16px 6px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${big ? 5 : 4}, minmax(0, 1fr))`, gap: big ? '8px 4px' : '16px 6px' }}>
           {view.players.map((p) => (
             <div key={p.name} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               {p.joined ? (
-                <span key={p.photo ?? 'x'} className="pop"><Avatar view={view} name={p.name} size={60} ring={p.name === GROOM ? 'var(--marigold)' : undefined} /></span>
+                <span key={p.photo ?? 'x'} className="pop"><Avatar view={view} name={p.name} size={av} ring={p.name === GROOM ? 'var(--marigold)' : undefined} /></span>
               ) : (
-                <span style={{ width: 60, height: 60, borderRadius: '50%', border: '2.5px dashed #a7adba' }} />
+                <span style={{ width: av, height: av, borderRadius: '50%', border: '2.5px dashed #a7adba' }} />
               )}
-              <span style={{ fontSize: 14, fontWeight: 800, color: p.joined ? 'var(--night)' : '#8a91a0' }}>{p.name}</span>
+              <span style={{ fontSize: big ? 12 : 14, fontWeight: 800, color: p.joined ? 'var(--night)' : '#8a91a0', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
             </div>
           ))}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <span className="display" style={{ fontSize: 30, color: joined === 7 ? 'var(--green)' : 'var(--coral)' }}>{joined}/7</span>
+            <span className="display" style={{ fontSize: big ? 22 : 30, color: joined === view.players.length ? 'var(--green)' : 'var(--coral)' }}>{joined}/{view.players.length}</span>
           </div>
         </div>
       </div>
@@ -152,7 +155,9 @@ export function Leaderboard({ view }: { view: View }) {
   const prevOrder = [...prev].sort((a, b) => b.before - a.before || a.name.localeCompare(b.name)).map((r) => r.name);
   const step = useSequenceAlways(key, [900, 2400, 3200]);
   const order = step >= 1 ? rows.map((r) => r.name) : prevOrder;
-  const ROW = 70;
+  // Up to 6 rows at full size; bigger groups shrink to fit the screen.
+  const ROW = rows.length <= 6 ? 70 : Math.max(28, Math.floor(450 / rows.length));
+  const k = ROW / 70;
   useEffect(() => {
     if (step === 1) play('countup');
     if (step === 2) play(final ? 'fanfare' : 'correct');
@@ -184,20 +189,20 @@ export function Leaderboard({ view }: { view: View }) {
           const top = pos === 0 && step >= 1 && r.total > 0;
           const p = prev.find((x) => x.name === r.name)!;
           return (
-            <div key={r.name} style={{ position: 'absolute', left: 0, right: 0, top: pos * ROW, height: ROW - 10, transition: 'top 0.9s cubic-bezier(.5,0,.2,1), background .4s, transform .4s', display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', padding: '0 22px', borderRadius: 16, background: top ? 'var(--marigold)' : 'rgba(18,38,74,0.9)', color: top ? 'var(--night)' : 'var(--cream)', transform: top && step >= 2 ? 'scale(1.03)' : 'none', boxShadow: top && step >= 2 ? '0 0 40px rgba(255,182,39,0.45)' : 'none' }}>
-              <span className="display" style={{ fontSize: 30 }}>{pos + 1}</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 25, fontWeight: 800 }}>
-                <Avatar view={view} name={r.name} size={44} ring={top ? 'var(--night)' : undefined} />{r.name}
+            <div key={r.name} style={{ position: 'absolute', left: 0, right: 0, top: pos * ROW, height: ROW - Math.round(10 * k), transition: 'top 0.9s cubic-bezier(.5,0,.2,1), background .4s, transform .4s', display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', padding: '0 22px', borderRadius: 16, background: top ? 'var(--marigold)' : 'rgba(18,38,74,0.9)', color: top ? 'var(--night)' : 'var(--cream)', transform: top && step >= 2 ? 'scale(1.03)' : 'none', boxShadow: top && step >= 2 ? '0 0 40px rgba(255,182,39,0.45)' : 'none' }}>
+              <span className="display" style={{ fontSize: Math.round(30 * k) }}>{pos + 1}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: Math.round(14 * k), fontSize: Math.round(25 * Math.max(k, 0.6)), fontWeight: 800 }}>
+                <Avatar view={view} name={r.name} size={Math.round(44 * k)} ring={top ? 'var(--night)' : undefined} />{r.name}
               </span>
               {r.rounds.slice(0, ncols).map((v, j) => {
                 const hide = !final && j > roundIdx && !view.scores.played?.[j];
                 return (
-                <span key={j} className="mono" style={{ fontSize: 18, textAlign: 'center', opacity: hide ? 0.25 : 0.85 }}>
+                <span key={j} className="mono" style={{ fontSize: Math.round(18 * Math.max(k, 0.75)), textAlign: 'center', opacity: hide ? 0.25 : 0.85 }}>
                   {hide ? '·' : <>{v}{r.avg[j] && <sup style={{ fontSize: 10, marginLeft: 2 }}>avg</sup>}</>}
                 </span>
                 );
               })}
-              <span className="display" style={{ fontSize: 36, textAlign: 'right' }}>
+              <span className="display" style={{ fontSize: Math.round(36 * Math.max(k, 0.6)), textAlign: 'right' }}>
                 {step >= 1 ? <CountUp from={p.before} to={r.total} ms={1300} /> : p.before}
               </span>
             </div>
