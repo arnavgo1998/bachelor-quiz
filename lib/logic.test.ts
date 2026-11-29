@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { computeScores, drinksNow, r1BonusPoints, r1FoundBy, r1AutoMatch, r1Order, nextRound, r1Turn, sameAnswer, r2Result, r3FiftyRemoves, r3Status, r4Points } from './logic';
-import { GameState, GROOM, INITIAL_CONTROL, PLAYERS } from './types';
+import { DEFAULT_FRIENDS, GameState, GROOM, INITIAL_CONTROL } from './types';
+import { everyoneOf, friendsOf, removeFromControl, renameInState, validateNewName } from './roster';
+import { everyoneIn } from './auto';
+
+const PLAYERS = DEFAULT_FRIENDS;
 import { r5NewTurn } from './r5';
 
 const [P0, P1, P2, P3, P4, P5] = PLAYERS;
@@ -28,9 +32,9 @@ function state(over: Partial<GameState> = {}): GameState {
 
 describe('round 1', () => {
   it('rotates the first guesser each prompt', () => {
-    expect(r1Order(0)[0]).toBe(PLAYERS[0]);
-    expect(r1Order(1)[0]).toBe(PLAYERS[1]);
-    expect(r1Order(6)[0]).toBe(PLAYERS[0]);
+    expect(r1Order(INITIAL_CONTROL, 0)[0]).toBe(PLAYERS[0]);
+    expect(r1Order(INITIAL_CONTROL, 1)[0]).toBe(PLAYERS[1]);
+    expect(r1Order(INITIAL_CONTROL, 6)[0]).toBe(PLAYERS[0]);
   });
   it('waits for the groom, then walks turns and pending judgements', () => {
     expect(r1Turn(state(), 0).turn).toBeNull();
@@ -237,5 +241,61 @@ describe('round 6 (The Den)', () => {
     expect(r6(P0)).toBe(5);
     expect(r6(P1)).toBe(2);
     expect(r6(P2)).toBe(0);
+  });
+});
+
+describe('roster', () => {
+  const ctl = (roster: string[] | null = null) => ({ ...INITIAL_CONTROL, roster });
+  it('falls back to the config friends until the host edits the list', () => {
+    expect(friendsOf(ctl())).toEqual(DEFAULT_FRIENDS);
+    expect(everyoneOf(ctl(['A', 'B']))).toEqual(['A', 'B', G]);
+  });
+  it('rejects blank, too long, the groom, case-duplicates and a 17th friend', () => {
+    const c = ctl(['Arjun', 'Kabir']);
+    expect(validateNewName(c, '  Zoya ')).toBe('Zoya');
+    expect(() => validateNewName(c, '   ')).toThrow();
+    expect(() => validateNewName(c, 'x'.repeat(17))).toThrow();
+    expect(() => validateNewName(c, G)).toThrow();
+    expect(() => validateNewName(c, 'arjun')).toThrow();
+    expect(validateNewName(c, 'arjun', 'Arjun')).toBe('arjun');
+    expect(() => validateNewName(ctl(Array.from({ length: 16 }, (_, i) => `P${i}`)), 'Late')).toThrow();
+  });
+  it('rename moves keys, name fields, the player record and sit-outs, and nothing else', () => {
+    const s = state({
+      control: { ...INITIAL_CONTROL, roster: ['Arjun', 'Kabir'], sitOut: { 3: 'Kabir' } },
+      data: {
+        'a2:0:Kabir': 5, 'a2:0:Kabira': 9, 'adj:Kabir': 2, 'away:Kabir': 1,
+        'bg1:0:x-Kabir': { name: 'Kabir', guess: 'Kabir', at: 1, judged: false, match: 0 },
+        't5:0': { giver: 'Kabir', card: 1, target: 50 }, 't6:0': { den: 'Kabir', domain: 1, number: 4 },
+      },
+    });
+    s.players = { Kabir: { name: 'Kabir', colour: 'red', joinedAt: 1, photo: 'p' } };
+    const r = renameInState(s, 'Kabir', 'Kabbu');
+    expect(r.data['a2:0:Kabbu']).toBe(5);
+    expect(r.data['a2:0:Kabir']).toBeUndefined();
+    expect(r.data['a2:0:Kabira']).toBe(9);
+    expect(r.data['adj:Kabbu']).toBe(2);
+    expect(r.data['away:Kabbu']).toBe(1);
+    expect((r.data['bg1:0:x-Kabir'] as { name: string; guess: string })).toMatchObject({ name: 'Kabbu', guess: 'Kabir' });
+    expect((r.data['t5:0'] as { giver: string }).giver).toBe('Kabbu');
+    expect((r.data['t6:0'] as { den: string }).den).toBe('Kabbu');
+    expect(r.players.Kabbu).toMatchObject({ name: 'Kabbu', photo: 'p' });
+    expect(r.players.Kabir).toBeUndefined();
+    expect(r.control.roster).toEqual(['Arjun', 'Kabbu']);
+    expect(r.control.sitOut[3]).toBe('Kabbu');
+  });
+  it('remove drops the name and clears their sit-out', () => {
+    const c = removeFromControl({ ...INITIAL_CONTROL, roster: ['Arjun', 'Kabir'], sitOut: { 3: 'Kabir', 4: 'Arjun' } }, 'Kabir');
+    expect(c.roster).toEqual(['Arjun']);
+    expect(c.sitOut[3]).toBeNull();
+    expect(c.sitOut[4]).toBe('Arjun');
+  });
+  it('auto reveal in Mind Meld ignores someone removed from the roster', () => {
+    const s = state({
+      control: { ...INITIAL_CONTROL, stage: 'question', round: 5, q: 0, roster: ['Arjun', 'Kabir'] },
+      data: { 't5:0': { giver: G, card: 0, target: 50 }, 'a5:0:Arjun': 40, 'a5:0:Kabir': 60 },
+    });
+    s.players = { Arjun: { name: 'Arjun', colour: 'a', joinedAt: 1 }, Kabir: { name: 'Kabir', colour: 'a', joinedAt: 1 }, Neil: { name: 'Neil', colour: 'a', joinedAt: 1 } };
+    expect(everyoneIn(s)).toBe(true);
   });
 });

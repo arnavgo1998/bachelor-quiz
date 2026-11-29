@@ -1,7 +1,8 @@
 import { CALL_WHO } from '@/party.config';
 import {
-  Control, DrinkEvent, EVERYONE, DrinkLevel, GameState, GROOM, LADDER, Letter, PLAYERS, R1BonusGuess, R1Guess, RoundNo, SAFE_LEVELS,
+  Control, DrinkEvent, DrinkLevel, GameState, GROOM, LADDER, Letter, R1BonusGuess, R1Guess, RoundNo, SAFE_LEVELS,
 } from './types';
+import { everyoneOf, friendsOf } from './roster';
 import { r5Result, r5TurnCount } from './r5';
 import { r6Result, r6TurnCount } from './r6';
 
@@ -37,9 +38,10 @@ export function nextRound(s: GameState, from: RoundNo): RoundNo | null {
 
 /* ───────────── Round 1: Top 6 Feud ───────────── */
 
-export function r1Order(q: number): string[] {
-  const s = q % PLAYERS.length;
-  return [...PLAYERS.slice(s), ...PLAYERS.slice(0, s)];
+export function r1Order(c: Control, q: number): string[] {
+  const friends = friendsOf(c);
+  const s = q % friends.length;
+  return [...friends.slice(s), ...friends.slice(0, s)];
 }
 export const r1GroomList = (s: GameState, q: number) => (s.data[`g1:${q}`] as string[] | undefined) ?? null;
 export const r1Guess = (s: GameState, q: number, name: string) => (s.data[`a1:${q}:${name}`] as R1Guess | undefined) ?? null;
@@ -47,7 +49,7 @@ export const r1Points = (match: number) => (match > 0 ? 7 - match : 0);
 
 export function r1Turn(s: GameState, q: number): { turn: string | null; pending: { name: string; guess: string; id?: string } | null; done: boolean } {
   if (!r1GroomList(s, q)) return { turn: null, pending: null, done: false };
-  for (const name of r1Order(q)) {
+  for (const name of r1Order(s.control, q)) {
     const g = r1Guess(s, q, name);
     if (!g) return { turn: name, pending: null, done: false };
     if (!g.judged) return { turn: null, pending: { name, guess: g.guess }, done: false };
@@ -81,7 +83,7 @@ export function r1Found(s: GameState, q: number): Record<number, string> {
 /** Who found each tile, and whether it was in the bonus. Turns first, then bonus guesses in the order they were sent. */
 export function r1FoundBy(s: GameState, q: number): Record<number, { name: string; bonus?: string }> {
   const out: Record<number, { name: string; bonus?: string }> = {};
-  for (const name of PLAYERS) {
+  for (const name of friendsOf(s.control)) {
     const g = r1Guess(s, q, name);
     if (g?.judged && g.match > 0 && !out[g.match]) out[g.match] = { name };
   }
@@ -104,14 +106,14 @@ export function r1BonusGuesses(s: GameState, q: number): (R1BonusGuess & { id: s
 export const FUNNY_PTS = 1;
 export const FUNNY_CAP = 3;
 export function r1FunnyCount(s: GameState, q: number): number {
-  return PLAYERS.filter((n) => r1Guess(s, q, n)?.funny).length + r1BonusGuesses(s, q).filter((g) => g.funny).length;
+  return friendsOf(s.control).filter((n) => r1Guess(s, q, n)?.funny).length + r1BonusGuesses(s, q).filter((g) => g.funny).length;
 }
 
 /* ───────────── Round 2: Don't Go Over ───────────── */
 
 export function r2Guesses(s: GameState, q: number): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const name of PLAYERS) {
+  for (const name of friendsOf(s.control)) {
     const v = num(s.data[`a2:${q}:${name}`]);
     if (v !== undefined) out[name] = v;
   }
@@ -133,7 +135,7 @@ export function r2Result(answer: number, guesses: Record<string, number>) {
 
 /* ───────────── Round 3: the KBC-style ladder ───────────── */
 
-export const participants = (c: Control, r: 3 | 4) => [...PLAYERS.filter((p) => p !== c.sitOut[r]), GROOM];
+export const participants = (c: Control, r: 3 | 4) => [...friendsOf(c).filter((p) => p !== c.sitOut[r]), GROOM];
 
 export function r3Ladder(n: number): number[] {
   if (n <= LADDER.length) return LADDER.slice(0, n);
@@ -210,7 +212,7 @@ function roundScores(s: GameState, r: RoundNo): Record<string, number> {
   const c = s.control;
   if (r === 1) {
     for (let q = 0; q < s.content.r1.prompts.length; q++)
-      for (const name of PLAYERS) {
+      for (const name of friendsOf(s.control)) {
         const g = r1Guess(s, q, name);
         if (g?.judged) out[name] = (out[name] ?? 0) + r1Points(g.match) + (g.funny ? FUNNY_PTS : 0);
       }
@@ -257,14 +259,14 @@ const roundStarted = (s: GameState, r: RoundNo) =>
 
 export function computeScores(s: GameState): { rows: ScoreRow[]; groom: GroomCard[]; played: boolean[] } {
   const per = ([1, 2, 3, 4, 5, 6] as RoundNo[]).map((r) => roundScores(s, r));
-  const rows: ScoreRow[] = PLAYERS.map((name) => {
+  const rows: ScoreRow[] = friendsOf(s.control).map((name) => {
     const avg = [false, false, false, false, false, false];
     const rounds = per.map((sc, i) => {
       const r = (i + 1) as RoundNo;
       if ((r === 3 || r === 4) && s.control.sitOut[r] === name) {
         avg[i] = true;
         if (!roundStarted(s, r)) return 0;
-        const others = PLAYERS.filter((p) => p !== name).map((p) => sc[p] ?? 0);
+        const others = friendsOf(s.control).filter((p) => p !== name).map((p) => sc[p] ?? 0);
         return Math.round(others.reduce((a, b) => a + b, 0) / others.length);
       }
       return sc[name] ?? 0;
@@ -306,12 +308,12 @@ export function drinksNow(s: GameState): (DrinkEvent & { level: DrinkLevel })[] 
   const revealLevel = c.revealed[qKey(r, q)];
 
   if (r === 1) {
-    for (const name of PLAYERS) {
+    for (const name of friendsOf(s.control)) {
       const g = r1Guess(s, q, name);
       if (g?.judged && g.match === 0 && !g.skipped && !g.funny) push(g.drink, { key: `r1:${q}:strike:${name}`, name, amount: 1, reason: 'Strike' });
     }
     if (revealLevel && !r1Found(s, q)[1])
-      for (const name of PLAYERS) push(revealLevel, { key: `r1:${q}:no1`, name, amount: 1, reason: 'Nobody found his #1' });
+      for (const name of friendsOf(s.control)) push(revealLevel, { key: `r1:${q}:no1`, name, amount: 1, reason: 'Nobody found his #1' });
   }
   if (r === 2 && revealLevel) {
     const a = r2Answer(s, q);
@@ -339,7 +341,7 @@ export function drinksNow(s: GameState): (DrinkEvent & { level: DrinkLevel })[] 
     if (res && res.diff !== null) {
       if (res.diff === 0) push(revealLevel, { key: `r6:${q}:exact`, name: res.turn.den, amount: 2, give: true, reason: 'Exact! Hands out' });
       else if (res.diff >= 25)
-        for (const name of EVERYONE) if (name !== res.turn.den && s.players[name]) push(revealLevel, { key: `r6:${q}:hints:${name}`, name, amount: 1, reason: 'Bad hints' });
+        for (const name of everyoneOf(s.control)) if (name !== res.turn.den && s.players[name]) push(revealLevel, { key: `r6:${q}:hints:${name}`, name, amount: 1, reason: 'Bad hints' });
     }
   }
   if (r === 5 && revealLevel) {

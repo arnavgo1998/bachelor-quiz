@@ -1,5 +1,6 @@
 import { PARTY } from '@/party.config';
-import { EVERYONE, GameState, GROOM } from './types';
+import { GameState, GROOM } from './types';
+import { everyoneOf } from './roster';
 
 const W = PARTY.partner;
 
@@ -32,8 +33,9 @@ export const r5TurnCount = (s: GameState) => Object.keys(s.data).filter((k) => k
 
 /** A fresh turn: the next joined person gives the clue, on a card not used yet, with a random target. */
 export function r5NewTurn(s: GameState, q: number): R5Turn {
-  const pool = EVERYONE.filter((n) => s.players[n] && !s.data[`away:${n}`]);
-  const people = pool.length ? pool : EVERYONE;
+  const everyone = everyoneOf(s.control);
+  const pool = everyone.filter((n) => s.players[n] && !s.data[`away:${n}`]);
+  const people = pool.length ? pool : everyone;
   const used = new Set(Object.entries(s.data).filter(([k]) => k.startsWith('t5:')).map(([, v]) => (v as R5Turn).card));
   const fresh = R5_CARDS.map((_, i) => i).filter((i) => !used.has(i));
   const deck = fresh.length ? fresh : R5_CARDS.map((_, i) => i);

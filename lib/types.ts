@@ -1,8 +1,8 @@
 import { PARTY } from '@/party.config';
 
-export const PLAYERS: string[] = PARTY.friends;
+/** The starting friend list. At runtime use friendsOf(control) from lib/roster: the host can edit it in Backstage. */
+export const DEFAULT_FRIENDS: string[] = PARTY.friends;
 export const GROOM = PARTY.groom;
-export const EVERYONE = [...PLAYERS, GROOM];
 /** Default quizmasters (they set these rounds, so they sit out). Editable on the host screen. */
 export const DEFAULT_SIT_OUT: Partial<Record<RoundNo, string>> = {
   ...(PARTY.setters[3] ? { 3: PARTY.setters[3] } : {}),
@@ -33,6 +33,8 @@ export type Control = {
   q: number;
   drink: DrinkLevel;
   sitOut: Partial<Record<RoundNo, string | null>>;
+  /** The friends playing, as edited in Backstage. null = the list in party.config.ts. */
+  roster?: string[] | null;
   partnerCall: 'unused' | 'calling' | 'used';
   partnerCallQ: number | null;
   /** "r{round}:{q}" keys that have been revealed, with the drink level at reveal time */

@@ -1,6 +1,7 @@
 import { isRevealed, participants, r2Answer, r3Status } from './logic';
 import { r5Turn } from './r5';
-import { EVERYONE, GameState, PLAYERS } from './types';
+import { GameState } from './types';
+import { everyoneOf, friendsOf } from './roster';
 
 /** People who fell asleep are switched off by the host. Stored at `away:<name>`. */
 export const isAway = (s: GameState, name: string) => !!s.data[`away:${name}`];
@@ -17,14 +18,14 @@ export function everyoneIn(s: GameState): boolean {
     return who.length > 0 && who.every((n) => has(key(n)));
   };
   switch (r) {
-    case 2: return r2Answer(s, q) !== null && need(PLAYERS, (n) => `a2:${q}:${n}`);
+    case 2: return r2Answer(s, q) !== null && need(friendsOf(c), (n) => `a2:${q}:${n}`);
     case 3:
       if (c.partnerCall === 'calling') return false;
       return need(participants(c, 3).filter((n) => r3Status(s, n).status === 'climbing'), (n) => `a3:${q}:${n}`);
     case 4: return need(participants(c, 4), (n) => `a4:${q}:${n}`);
     case 5: {
       const t = r5Turn(s, q);
-      return !!t && need(EVERYONE.filter((n) => n !== t.giver), (n) => `a5:${q}:${n}`);
+      return !!t && need(everyoneOf(c).filter((n) => n !== t.giver), (n) => `a5:${q}:${n}`);
     }
     case 6: return typeof s.data[`a6:${q}`] === 'number';
     default: return false; // the Feud stays with the host (turns, judging, bonus)

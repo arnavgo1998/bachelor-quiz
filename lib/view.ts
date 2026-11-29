@@ -4,8 +4,9 @@ import {
   GroomCard, ScoreRow,
 } from './logic';
 import {
-  COLOURS, DrinkEvent, DrinkLevel, EVERYONE, GameState, GROOM, Letter, LETTERS, PLAYERS, R3Lifelines, Role, RoundNo, Stage,
+  COLOURS, DrinkEvent, DrinkLevel, GameState, GROOM, Letter, LETTERS, R3Lifelines, Role, RoundNo, Stage,
 } from './types';
+import { everyoneOf } from './roster';
 import { R5_CARDS, r5Guesses, r5Mode, r5Result, r5Turn } from './r5';
 import { R6_DOMAINS, r6Result, r6Turn } from './r6';
 
@@ -194,7 +195,7 @@ export function buildView(s: GameState, role: Role, me: string | null, isAdmin: 
     bots: c.testMode ? (c.bots ?? []) : [], // TEST-MODE
     roundSizes: ([1, 2, 3, 4, 5, 6] as RoundNo[]).map((r) => roundLength(s, r)),
     nextRound: nextRound(s, round),
-    players: EVERYONE.map((name, i) => ({
+    players: everyoneOf(c).map((name, i) => ({
       name,
       colour: s.players[name]?.colour ?? COLOURS[i % COLOURS.length],
       joined: !!s.players[name],
@@ -222,7 +223,7 @@ export function buildView(s: GameState, role: Role, me: string | null, isAdmin: 
     const found = Object.fromEntries(Object.entries(foundBy).map(([k, v]) => [k, v.name])) as Record<number, string>;
     const t = r1Turn(s, q);
     const log: R1View['log'] = [];
-    for (const name of r1Order(q)) {
+    for (const name of r1Order(c, q)) {
       const g = r1Guess(s, q, name);
       if (g?.judged) log.push({ name, guess: g.guess, result: g.skipped ? 'skip' : g.match > 0 ? g.match : g.funny ? 'funny' : 'strike', ...(g.funny ? { funny: true } : {}) });
     }
@@ -236,7 +237,7 @@ export function buildView(s: GameState, role: Role, me: string | null, isAdmin: 
     const bonus = r1BonusOn(s, q);
     view.r1 = {
       prompt: s.content.r1.prompts[q].prompt,
-      order: r1Order(q),
+      order: r1Order(c, q),
       groomLocked: !!list,
       tiles: [1, 2, 3, 4, 5, 6].map((rank) => ({
         rank,
@@ -406,4 +407,3 @@ export const roleFor = (asked: string | null, id: { name: string | null; isAdmin
   if (id.name === GROOM) return 'groom';
   return 'player';
 };
-export { PLAYERS };

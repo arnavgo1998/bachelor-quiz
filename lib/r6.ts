@@ -1,5 +1,6 @@
 import { PARTY } from '@/party.config';
-import { EVERYONE, GameState, GROOM } from './types';
+import { GameState, GROOM } from './types';
+import { everyoneOf } from './roster';
 
 const W = PARTY.partner;
 
@@ -45,8 +46,9 @@ export const r6Turn = (s: GameState, q: number) => s.data[`t6:${q}`] as R6Turn |
 export const r6TurnCount = (s: GameState) => Object.keys(s.data).filter((k) => k.startsWith('t6:')).length;
 
 export function r6NewTurn(s: GameState, q: number): R6Turn {
-  const pool = EVERYONE.filter((n) => s.players[n] && !s.data[`away:${n}`]);
-  const people = pool.length ? pool : EVERYONE;
+  const everyone = everyoneOf(s.control);
+  const pool = everyone.filter((n) => s.players[n] && !s.data[`away:${n}`]);
+  const people = pool.length ? pool : everyone;
   const used = new Set(Object.entries(s.data).filter(([k]) => k.startsWith('t6:')).map(([, v]) => (v as R6Turn).domain));
   const fresh = R6_DOMAINS.map((_, i) => i).filter((i) => !used.has(i));
   const deck = fresh.length ? fresh : R6_DOMAINS.map((_, i) => i);
