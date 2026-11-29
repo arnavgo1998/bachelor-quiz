@@ -1,7 +1,7 @@
 'use client';
 import { CALL_WHO } from '@/party.config';
 import { useEffect, useRef, useState } from 'react';
-import { fmt } from '@/lib/client';
+import { fmt, useCountdown } from '@/lib/client';
 import { play } from '@/lib/sfx';
 import { GROOM, LETTERS } from '@/lib/types';
 import type { View } from '@/lib/view';
@@ -26,6 +26,7 @@ const Q = ({ children, size = 54, max = 1120 }: { children: React.ReactNode; siz
 /* ───────────── I · Top 6 Feud ───────────── */
 export function TvFeud({ view }: { view: View }) {
   const r1 = view.r1!;
+  const bonusLeft = useCountdown(r1.bonusEndsIn, r1.bonusEndsIn !== null);
   const strikes = r1.log.filter((l) => l.result === 'strike').length;
   const found = r1.tiles.filter((t) => t.by).length;
   const unfound = r1.tiles.filter((t) => !t.by).map((t) => t.rank).reverse();
@@ -91,8 +92,8 @@ export function TvFeud({ view }: { view: View }) {
           </div>
         ) : r1.bonus && !r1.revealed ? (
           <div key="bonus" style={{ background: 'var(--marigold)', color: 'var(--night)', borderRadius: 22, padding: 22, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 6, animation: 'xslam .38s cubic-bezier(.2,1.3,.4,1) both' }}>
-            <span className="display" style={{ fontSize: 46, lineHeight: 1 }}>⚡ BONUS</span>
-            <span style={{ fontSize: 22, fontWeight: 800 }}>Fastest finger. Everyone, guess now!</span>
+            <span className="display" style={{ fontSize: 46, lineHeight: 1 }}>⚡ BONUS{bonusLeft !== null ? <span style={{ marginLeft: 14, color: bonusLeft <= 5 ? 'var(--red)' : 'inherit' }}>{bonusLeft}s</span> : null}</span>
+            <span style={{ fontSize: 22, fontWeight: 800 }}>{bonusLeft === 0 ? 'Time’s up!' : 'Fastest finger. Everyone, guess now!'}</span>
             <span style={{ fontSize: 16, fontWeight: 700, opacity: 0.75 }}>First right answer wins the tile · half points</span>
           </div>
         ) : (

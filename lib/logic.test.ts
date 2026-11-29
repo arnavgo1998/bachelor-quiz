@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeScores, drinksNow, r1BonusPoints, r1FoundBy, r1AutoMatch, r1Order, nextRound, r1Turn, sameAnswer, r2Result, r3FiftyRemoves, r3Status, r4Points } from './logic';
 import { DEFAULT_FRIENDS, GameState, GROOM, INITIAL_CONTROL } from './types';
 import { everyoneOf, friendsOf, mergeRosterFields, nameHasHistory, removeFromControl, renameInState, rosterLocked, turnHandOff, validateNewName } from './roster';
-import { autoNextMs, bonusDue, everyoneIn } from './auto';
+import { autoNextMs, bonusDue, bonusOver, everyoneIn } from './auto';
 
 const PLAYERS = DEFAULT_FRIENDS;
 import { r5NewTurn } from './r5';
@@ -373,5 +373,28 @@ describe('auto pilot: Feud bonus', () => {
   });
   it('is not due when the whole board was found in the turns', () => {
     expect(bonusDue(state({ control: live, data: { 'g1:0': list, ...allTurns((i) => i + 1) } }))).toBe(false);
+  });
+});
+
+describe('auto pilot: 30-second bonus', () => {
+  const list = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const turns = Object.fromEntries(PLAYERS.map((p, i) => [`a1:0:${p}`, { guess: 'x', at: i, judged: true, match: i === 0 ? 1 : 0 }]));
+  const ctl = (over = {}) => ({ ...INITIAL_CONTROL, stage: 'question' as const, round: 1 as const, q: 0, bonusEnds: { q: 0, at: 1000 }, ...over });
+  const base = { 'g1:0': list, ...turns, 'b1on:0': 1 };
+  it('ends when the 30 seconds are up and nothing is waiting for the groom', () => {
+    expect(bonusOver(state({ control: ctl(), data: base }), 999)).toBe(false);
+    expect(bonusOver(state({ control: ctl(), data: base }), 1000)).toBe(true);
+  });
+  it('waits for the groom to judge a guess sent before the buzzer', () => {
+    const pending = { 'bg1:0:x-P': { name: PLAYERS[1], guess: 'kaju', at: 900, judged: false, match: 0 } };
+    expect(bonusOver(state({ control: ctl(), data: { ...base, ...pending } }), 5000)).toBe(false);
+  });
+  it('ends early when the whole board is found', () => {
+    const all = Object.fromEntries(PLAYERS.map((p, i) => [`a1:0:${p}`, { guess: 'x', at: i, judged: true, match: i + 1 }]));
+    expect(bonusOver(state({ control: ctl(), data: { 'g1:0': list, ...all, 'b1on:0': 1 } }), 10)).toBe(true);
+  });
+  it('never ends by itself with auto pilot off or for a different prompt', () => {
+    expect(bonusOver(state({ control: ctl({ auto: false }), data: base }), 5000)).toBe(false);
+    expect(bonusOver(state({ control: ctl({ bonusEnds: { q: 3, at: 1000 } }), data: base }), 5000)).toBe(false);
   });
 });

@@ -102,6 +102,20 @@ export function useActions(refresh: () => Promise<void>) {
 
 export const fmt = (n: number) => n.toLocaleString('en-IN');
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+/** Whole seconds left on a server countdown (ms at the time the view was built), ticking locally. null = no countdown. */
+export function useCountdown(ms: number | null | undefined, key: unknown): number | null {
+  const [left, setLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (ms === null || ms === undefined) { setLeft(null); return; }
+    const end = Date.now() + ms;
+    const tick = () => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [ms === null || ms === undefined, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return left;
+}
+
 export const ROUND_NAMES = ['', 'Top 6 Feud', "Don't Go Over", ROUND3, `When's That ${GROOM}?`, 'Mind Meld', 'The Den'];
 export const ROUND_RULES: string[][] = [
   [],

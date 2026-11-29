@@ -26,6 +26,8 @@ export type R1View = {
   log: { name: string; guess: string; result: number | 'strike' | 'skip' | 'funny'; funny?: boolean }[];
   /** fastest-finger bonus after everyone's turn */
   bonus: boolean;
+  /** ms left on auto pilot's 30-second bonus, or null when untimed */
+  bonusEndsIn: number | null;
   canBonus: boolean;
   /** judged bonus guesses, oldest first. 'late' = right answer, but someone got there first */
   bonusLog: { id: string; name: string; guess: string; result: number | 'miss' | 'late'; pts: number; funny: boolean }[];
@@ -250,6 +252,7 @@ export function buildView(s: GameState, role: Role, me: string | null, isAdmin: 
       pending: t.pending,
       log,
       bonus,
+      bonusEndsIn: bonus && c.auto !== false && c.bonusEnds?.q === q ? Math.max(0, c.bonusEnds.at - Date.now()) : null,
       canBonus: t.done && !revealed && !bonus && Object.keys(found).length < 6,
       bonusLog,
       myBonusPending: me ? (bonusAll.find((g) => g.name === me && !g.judged)?.guess ?? null) : null,

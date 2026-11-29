@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { identify } from '@/lib/auth';
 import { claimRequest, getVersion, loadControl, loadState } from '@/lib/store';
 import { runAction } from '@/lib/actions';
+import { autoRevealIfReady } from '@/lib/autopilot';
 import { AUTO_ID } from '@/lib/auto';
 import { buildView, roleFor } from '@/lib/view';
 
@@ -20,6 +21,9 @@ export async function GET(req: NextRequest) {
     const c = await loadControl();
     if (c.stage === 'reveal' && c.auto !== false && c.autoNextAt && Date.now() >= c.autoNextAt && (await claimRequest(`anext:${c.autoNextAt}`)))
       await runAction(await loadState(), AUTO_ID, { type: 'advance' }).catch(() => {});
+    // Feud bonus buzzer: once its 30 seconds are up, auto pilot reveals the board (after any last judging).
+    const be = c.bonusEnds;
+    if (c.round === 1 && c.stage === 'question' && c.auto !== false && be && be.q === c.q && Date.now() >= be.at) await autoRevealIfReady();
   }
   const myKey = `${role}|${id.name ?? ''}|${id.isAdmin ? 1 : 0}|${id.crew ?? ''}`;
   if (known >= 0 && key === myKey && (await getVersion()) === known) {

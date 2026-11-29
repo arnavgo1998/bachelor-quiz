@@ -48,6 +48,8 @@ export type Control = {
   auto?: boolean;
   /** when the reveal on screen moves on by itself (ms epoch). null = hold */
   autoNextAt?: number | null;
+  /** Auto pilot's Feud bonus deadline for prompt q (30 s after it starts). */
+  bonusEnds?: { q: number; at: number } | null;
   testMode?: boolean; // TEST-MODE (rehearsal: listed people are played by bots)
   bots?: string[]; // TEST-MODE
 };

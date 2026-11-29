@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { ActionError, runAction } from '@/lib/actions';
-import { loadState, savePhoto, setData, setPlayer } from '@/lib/store';
+import { loadState, savePhoto, setPlayer, throttle } from '@/lib/store';
 import { COLOURS, GROOM } from '@/lib/types';
 import { everyoneOf } from '@/lib/roster';
 import { decideBots, robotFace } from './bots';
@@ -13,9 +13,8 @@ import { autoRevealIfReady } from '@/lib/autopilot';
 export async function POST() {
   const s = await loadState();
   if (!s.control.testMode) return Response.json({ ok: true, idle: true });
-  const last = Number(s.data['bot:tick'] ?? 0);
-  if (Date.now() - last < 900) return Response.json({ ok: true, skipped: true });
-  await setData('bot:tick', Date.now());
+  // At most one tick a second. Kept out of the game data: writing a timestamp there made every screen redraw each tick.
+  if (!(await throttle('bots', 1))) return Response.json({ ok: true, skipped: true });
 
   const done: string[] = [];
   for (const m of decideBots(s).slice(0, 2)) {

@@ -4,7 +4,7 @@ import { Identity } from './auth';
 import { FUNNY_CAP, isRevealed, participants, qKey, r1AutoMatch, r1BonusGuesses, r1BonusOn, r1Found, r1FunnyCount, r1GroomList, r1Guess, r1Turn, r2Answer, r3FiftyRemoves, r3Status, nextRound, roundLength } from './logic';
 import { r5NewTurn, r5Turn, r5TurnCount } from './r5';
 import { r6NewTurn, r6Turn, r6TurnCount } from './r6';
-import { autoNextMs } from './auto';
+import { autoNextMs, BONUS_MS } from './auto';
 import { applyStateEdit, resetGame, saveControl, setData, undoControl } from './store';
 import { everyoneOf, friendsOf, isFixed, nameHasHistory, removeFromControl, renameInState, rosterLocked, turnHandOff, validateNewName } from './roster';
 import { runTestAction } from '@/test-mode/actions'; // TEST-MODE
@@ -172,6 +172,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       needAdmin(); needLive(1);
       if (!r1Turn(s, q).done) fail('Let everyone have their turn first');
       if (Object.keys(r1Found(s, q)).length >= 6) fail('The whole board is already found');
+      if (c.auto !== false) await setControl({ bonusEnds: { q, at: Date.now() + BONUS_MS } });
       return setData(`b1on:${q}`, 1);
     }
     case 'volume': {
@@ -285,6 +286,7 @@ export async function runAction(s: GameState, id: Identity, b: Body): Promise<vo
       const name = needPlayer(); needLive(1);
       if (name === GROOM) fail('You’re the answer key this round');
       if (!r1BonusOn(s, q)) fail('The bonus hasn’t started');
+      if (c.auto !== false && c.bonusEnds?.q === q && Date.now() > c.bonusEnds.at + 500) fail('Time’s up!');
       const found = r1Found(s, q);
       if (Object.keys(found).length >= 6) fail('The whole board is found!');
       const all = r1BonusGuesses(s, q);

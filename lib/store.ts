@@ -106,7 +106,8 @@ function memoryBackend(): Backend {
     hdel: async (k, f) => { hash(k).delete(f); },
     lpush: async (k, v, keep) => { const a = m.l.get(k) ?? []; a.unshift(v); m.l.set(k, a.slice(0, keep)); },
     lpop: async (k) => (m.l.get(k) ?? []).shift() ?? null,
-    claim: async (k) => { if (m.kv.has(k)) return false; m.kv.set(k, '1'); return true; },
+    // Same as Redis SET NX EX: the lock expires after ttl seconds.
+    claim: async (k, ttl) => { const exp = Number(m.kv.get(k) ?? 0); if (exp > Date.now()) return false; m.kv.set(k, String(Date.now() + ttl * 1000)); return true; },
     batch: async (ops) => {
       for (const o of ops) {
         if (o.t === 'set') m.kv.set(o.k, o.v);
@@ -235,6 +236,10 @@ export async function deletePhoto(id: string) {
 /** True the first time a tap's id is seen; false for a retry of the same tap (so retries never double-apply). */
 export async function claimRequest(rid: string) {
   return db().claim(P + 'rid:' + rid, 120);
+}
+/** True at most once per `sec` seconds for this name. Lives outside the game data, so it never makes screens redraw. */
+export async function throttle(name: string, sec: number) {
+  return db().claim(P + 'throttle:' + name, sec);
 }
 
 /** Wipes the game (answers, players, control) but keeps the questions, photos and the edited roster. */

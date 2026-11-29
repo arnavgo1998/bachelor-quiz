@@ -53,3 +53,13 @@ export function bonusDue(s: GameState): boolean {
   if (c.auto === false || c.round !== 1 || c.stage !== 'question' || isRevealed(c, 1, c.q)) return false;
   return r1Turn(s, c.q).done && !r1BonusOn(s, c.q) && Object.keys(r1Found(s, c.q)).length < 6;
 }
+
+export const BONUS_MS = 30000;
+/** The auto pilot bonus is over: time's up (or the board is full) and no guess is still waiting for the groom. */
+export function bonusOver(s: GameState, now = Date.now()): boolean {
+  const c = s.control;
+  if (c.auto === false || c.round !== 1 || c.stage !== 'question' || isRevealed(c, 1, c.q)) return false;
+  if (!r1BonusOn(s, c.q) || c.bonusEnds?.q !== c.q) return false;
+  if (r1Turn(s, c.q).pending) return false;
+  return now >= c.bonusEnds.at || Object.keys(r1Found(s, c.q)).length >= 6;
+}

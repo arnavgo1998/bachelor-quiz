@@ -3,6 +3,7 @@ import { GROOM } from '@/lib/types';
 import { useEffect, useState } from 'react';
 import type { View } from '@/lib/view';
 import { buzz } from '@/lib/selfie';
+import { useCountdown } from '@/lib/client';
 import { PhoneProps, PhoneTop, Waiting } from './common';
 
 function Board({ view }: { view: View }) {
@@ -74,9 +75,10 @@ function BonusBox({ view, act, busy }: PhoneProps) {
   const [guess, setGuess] = useState('');
   const full = r1.tiles.every((t) => t.by);
   const mine = r1.bonusLog.filter((l) => l.name === view.me).at(-1);
+  const left = useCountdown(r1.bonusEndsIn, r1.bonusEndsIn !== null);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--marigold)', color: 'var(--night)', borderRadius: 18, padding: 16 }}>
-      <div className="display" style={{ fontSize: 30, lineHeight: 1 }}>⚡ Bonus: fastest finger</div>
+      <div className="display" style={{ fontSize: 30, lineHeight: 1 }}>⚡ Bonus: fastest finger{left !== null ? ` · ${left}s` : ''}</div>
       <div style={{ fontSize: 15, fontWeight: 700 }}>Anyone can guess. First right answer wins the tile, for half points.</div>
       {full ? (
         <div style={{ fontWeight: 800 }}>Board complete!</div>
