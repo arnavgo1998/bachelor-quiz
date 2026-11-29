@@ -1,5 +1,5 @@
 'use client';
-import { CALL_WHO } from '@/party.config';
+import { CALL_WHO, PARTY } from '@/party.config';
 import { useEffect, useState } from 'react';
 import { ROMAN, ROUND_NAMES } from '@/lib/client';
 import { GROOM } from '@/lib/types';
@@ -189,10 +189,70 @@ function AutoBox({ view, act, busy }: { view: View; act: Act; busy: boolean }) {
   );
 }
 
+/** Add, rename or remove players mid-party. Host or admin password only. */
+function PlayersBox({ view, act }: { view: View; act: Act }) {
+  const [add, setAdd] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [to, setTo] = useState('');
+  const [removing, setRemoving] = useState<string | null>(null);
+  const friends = view.players.filter((p) => p.name !== GROOM);
+  return (
+    <div className="section" style={{ gap: 8 }}>
+      <span style={{ fontWeight: 800 }}>👥 Players ({friends.length})</span>
+      <span className="muted" style={{ fontSize: 13 }}>Add late arrivals, fix a name, or take someone out. Faded = not joined yet. Removed players keep their points if you add them back with the same name.</span>
+      {friends.map((p) => {
+        const fixed = p.name === PARTY.host;
+        if (editing === p.name)
+          return (
+            <form key={p.name} className="row" style={{ flexWrap: 'nowrap', gap: 6 }} onSubmit={async (e) => { e.preventDefault(); if (await act('rosterRename', { from: p.name, to })) setEditing(null); }}>
+              <input className="field" style={{ height: 44, fontSize: 16, flex: 1 }} maxLength={16} autoFocus value={to} onChange={(e) => setTo(e.target.value)} aria-label={`New name for ${p.name}`} />
+              <button className="btn btn-coral btn-sm" style={{ width: 'auto', padding: '0 14px' }} disabled={!to.trim()}>Save</button>
+              <button type="button" className="btn btn-dark btn-sm" style={{ width: 'auto', padding: '0 12px' }} onClick={() => setEditing(null)}>Cancel</button>
+            </form>
+          );
+        if (removing === p.name)
+          return (
+            <div key={p.name} className="row" style={{ flexWrap: 'wrap', gap: 6, padding: '6px 8px', borderRadius: 10, background: 'rgba(255,94,58,0.12)' }}>
+              <span style={{ flexBasis: '100%', fontSize: 14 }}>Remove {p.name}? Their points are kept if you add them back.</span>
+              <span className="row" style={{ flexWrap: 'nowrap', gap: 6, marginLeft: 'auto' }}>
+                <button className="btn btn-dark btn-sm" style={{ width: 'auto', padding: '0 12px' }} onClick={() => setRemoving(null)}>Keep</button>
+                <button className="btn btn-red btn-sm" style={{ width: 'auto', padding: '0 14px' }} onClick={async () => { if (await act('rosterRemove', { name: p.name })) setRemoving(null); }}>Remove {p.name}</button>
+              </span>
+            </div>
+          );
+        return (
+          <div key={p.name} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', gap: 6 }}>
+            <span title={p.joined ? undefined : 'Not joined yet'} style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', opacity: p.joined ? 1 : 0.55 }}>
+              <Avatar view={view} name={p.name} size={28} /> {p.name}
+            </span>
+            {fixed ? (
+              <span className="muted" style={{ fontSize: 12 }}>host · fixed</span>
+            ) : (
+              <span className="row" style={{ flexWrap: 'nowrap', gap: 6 }}>
+                <button className="btn btn-dark btn-sm" style={{ width: 'auto', padding: '0 12px' }} onClick={() => { setEditing(p.name); setTo(p.name); setRemoving(null); }}>Rename</button>
+                <button className="btn btn-dark btn-sm" style={{ width: 'auto', padding: '0 12px' }} onClick={() => { setRemoving(p.name); setEditing(null); }} aria-label={`Remove ${p.name}`}>Remove</button>
+              </span>
+            )}
+          </div>
+        );
+      })}
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', gap: 6 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}><Avatar view={view} name={GROOM} size={28} /> {GROOM}</span>
+        <span className="muted" style={{ fontSize: 12 }}>groom · fixed</span>
+      </div>
+      <form className="row" style={{ flexWrap: 'nowrap', gap: 6, marginTop: 4 }} onSubmit={async (e) => { e.preventDefault(); if (await act('rosterAdd', { name: add })) setAdd(''); }}>
+        <input className="field" style={{ height: 44, fontSize: 16, flex: 1 }} maxLength={16} placeholder="Add a player" value={add} onChange={(e) => setAdd(e.target.value)} aria-label="New player name" />
+        <button className="btn btn-coral btn-sm" style={{ width: 'auto', padding: '0 16px' }} disabled={!add.trim()}>Add</button>
+      </form>
+    </div>
+  );
+}
+
 export function ScoresPanel({ view, act, canReset }: { view: View; act: Act; canReset: boolean }) {
   const [reset, setReset] = useState('');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {canReset && <PlayersBox view={view} act={act} />}
       <div className="section" style={{ gap: 8 }}>
         <span style={{ fontWeight: 800 }}>💤 Asleep / not playing</span>
         <span className="muted" style={{ fontSize: 13 }}>Switched-off people don’t hold up the auto reveal and skip clue/den turns. Their points stay.</span>
