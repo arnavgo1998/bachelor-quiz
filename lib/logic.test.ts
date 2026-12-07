@@ -107,8 +107,8 @@ describe('round 3', () => {
       data: { [`a3:0:${P0}`]: 'A', [`a3:0:${P1}`]: 'A', [`a3:0:${P3}`]: 'A', [`a3:0:${P4}`]: 'A', [`a3:0:${P5}`]: 'B' },
     });
     const setter = computeScores(s).rows.find((r) => r.name === `${P2}`)!;
-    expect(cherry.avg[2]).toBe(true);
-    expect(cherry.rounds[2]).toBe(1); // (1+1+1+1+0)/5 = 0.8 → 1
+    expect(setter.avg[2]).toBe(true);
+    expect(setter.rounds[2]).toBe(1); // (1+1+1+1+0)/5 = 0.8 → 1
   });
   it('50:50 always keeps the right answer', () => {
     for (const n of PLAYERS) expect(r3FiftyRemoves('C', n, 3)).not.toContain('C');
