@@ -106,7 +106,7 @@ describe('round 3', () => {
       control: { ...INITIAL_CONTROL, round: 3, revealed: revealed(1), sitOut: { 3: `${P2}` } },
       data: { [`a3:0:${P0}`]: 'A', [`a3:0:${P1}`]: 'A', [`a3:0:${P3}`]: 'A', [`a3:0:${P4}`]: 'A', [`a3:0:${P5}`]: 'B' },
     });
-    const cherry = computeScores(s).rows.find((r) => r.name === `${P2}`)!;
+    const setter = computeScores(s).rows.find((r) => r.name === `${P2}`)!;
     expect(cherry.avg[2]).toBe(true);
     expect(cherry.rounds[2]).toBe(1); // (1+1+1+1+0)/5 = 0.8 → 1
   });
