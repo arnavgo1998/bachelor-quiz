@@ -14,8 +14,23 @@ export function myScore(view: View) {
   return i < 0 ? null : { rank: i + 1, total: view.scores.rows[i].total };
 }
 
+/** A hidden camera input: picks a photo, uploads it as this player's selfie, reports progress. */
+function SelfieInput({ onState }: { onState: (s: 'idle' | 'busy' | 'error') => void }) {
+  return (
+    <input type="file" accept="image/*" capture="user" className="sr" aria-label="Change your selfie" onChange={async (e) => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (!f) return;
+      onState('busy');
+      try { await uploadSelfie(f); onState('idle'); } catch { onState('error'); setTimeout(() => onState('idle'), 4000); }
+    }} />
+  );
+}
+
+/** The top bar on every phone screen. Tapping your face changes your selfie at any point in the game. */
 export function PhoneTop({ view, label, dark }: { view: View; label?: string; dark?: boolean }) {
   const s = myScore(view);
+  const [selfie, setSelfie] = useState<'idle' | 'busy' | 'error'>('idle');
   const ink = dark ? 'var(--night)' : 'var(--cream)';
   return (
     <div className="phone-top">
@@ -31,10 +46,11 @@ export function PhoneTop({ view, label, dark }: { view: View; label?: string; da
             <GlassIcon size={16} color="#fff" />
           </span>
         )}
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, height: 34, padding: '0 12px 0 3px', borderRadius: 999, background: dark ? 'var(--night)' : 'var(--panel)', color: dark ? 'var(--marigold)' : 'var(--cream)' }}>
-          <Avatar view={view} name={view.me!} size={28} />
-          <span className="display" style={{ fontSize: 16 }}>{view.me === GROOM ? 'Groom' : s?.total ?? 0}</span>
-        </span>
+        <label title="Tap to change your selfie" style={{ display: 'flex', alignItems: 'center', gap: 8, height: 34, padding: '0 12px 0 3px', borderRadius: 999, background: dark ? 'var(--night)' : 'var(--panel)', color: dark ? 'var(--marigold)' : 'var(--cream)', cursor: 'pointer' }}>
+          <span className={selfie === 'busy' ? 'pulse' : ''} style={{ display: 'flex' }}><Avatar view={view} name={view.me!} size={28} ring={selfie === 'error' ? 'var(--red)' : undefined} /></span>
+          <span className="display" style={{ fontSize: 16 }}>{selfie === 'error' ? 'Retry' : view.me === GROOM ? 'Groom' : s?.total ?? 0}</span>
+          <SelfieInput onState={setSelfie} />
+        </label>
       </span>
     </div>
   );
@@ -43,6 +59,7 @@ export function PhoneTop({ view, label, dark }: { view: View; label?: string; da
 export function Lobby({ view }: { view: View }) {
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const me = view.players.find((p) => p.name === view.me);
   return (
     <>
@@ -54,9 +71,9 @@ export function Lobby({ view }: { view: View }) {
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
           </span>
         </button>
-        <input ref={file} type="file" accept="image/*" capture="user" className="sr" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); try { await uploadSelfie(f); } finally { setBusy(false); e.target.value = ''; } }} />
+        <input ref={file} type="file" accept="image/*" capture="user" className="sr" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setBusy(true); setFailed(false); try { await uploadSelfie(f); } catch { setFailed(true); } finally { setBusy(false); } }} />
         <h1 className="display shadow-coral" style={{ fontSize: 46 }}>You&apos;re in.</h1>
-        <p className="muted" style={{ fontSize: 18, maxWidth: 290 }}>{me?.photo ? 'Looking good on the big screen. Eyes on the TV.' : 'Tap your circle to snap a selfie. It shows up on the TV all night.'}</p>
+        <p className="muted" style={{ fontSize: 18, maxWidth: 290 }}>{failed ? 'That selfie didn’t upload. Tap your circle to try again.' : me?.photo ? 'Looking good on the big screen. Tap your circle any time to retake.' : 'Tap your circle to snap a selfie. It shows up on the TV all night.'}</p>
         <p className="mono muted" style={{ fontSize: 13 }}>{view.players.filter((p) => p.joined).length} of {view.players.length} here</p>
       </div>
     </>

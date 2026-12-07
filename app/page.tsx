@@ -39,7 +39,7 @@ export default function Join() {
     setBusy(true);
     try {
       await post('/api/login', { kind: 'player', name, colour, pin });
-      if (selfie) { try { await uploadSelfie(selfie); } catch { /* keep going: they can retake it in the lobby */ } }
+      if (selfie) { try { await uploadSelfie(selfie); } catch { setToast('Selfie didn’t upload. Tap your face at the top of the next screen to retry.'); } }
       router.push('/play');
     } catch (e) {
       setToast((e as Error).message);
@@ -47,7 +47,29 @@ export default function Join() {
     }
   };
 
+  /** Already joined: a selfie picked here is uploaded before going back to the game. */
+  const continueAsMe = async () => {
+    if (selfie && (!name || name === me)) {
+      setBusy(true);
+      try { await uploadSelfie(selfie); } catch { setBusy(false); return setToast('That selfie didn’t upload. Try another photo.'); }
+    }
+    router.push('/play');
+  };
+
   const isGroom = name === GROOM;
+  const selfiePicker = (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 12, borderRadius: 16, background: 'var(--panel)', cursor: 'pointer' }}>
+      <span className="face" style={{ width: 64, height: 64, background: colour, fontSize: 28, boxShadow: '0 0 0 3px var(--marigold)' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {preview ? <img src={preview} alt="" /> : (name ?? me ?? '?')[0]}
+      </span>
+      <span style={{ display: 'flex', flexDirection: 'column' }}>
+        <span style={{ fontWeight: 800, fontSize: 17 }}>{preview ? 'Looking good. Tap to retake' : 'Snap a selfie'}</span>
+        <span className="muted" style={{ fontSize: 13 }}>Optional, but way more fun on the big screen</span>
+      </span>
+      <input type="file" accept="image/*" capture="user" className="sr" onChange={(e) => { const f = e.target.files?.[0] ?? null; setSelfie(f); setPreview(f ? URL.createObjectURL(f) : null); }} />
+    </label>
+  );
   return (
     <main className="phone" style={{ overflow: 'hidden' }}>
       <div className="sun" style={{ position: 'absolute', right: -70, top: -40, width: 230, height: 230, opacity: 0.9 }} aria-hidden="true" />
@@ -62,7 +84,7 @@ export default function Join() {
             <div className="mono" style={{ fontSize: 12, letterSpacing: '0.14em' }}>YOU&apos;RE IN AS</div>
             <div style={{ fontSize: 24, fontWeight: 800 }}>{me}</div>
           </div>
-          <button className="btn btn-coral" style={{ width: 'auto', boxShadow: 'none' }} onClick={() => router.push('/play')}>Continue</button>
+          <button className="btn btn-coral" style={{ width: 'auto', boxShadow: 'none' }} disabled={busy} onClick={continueAsMe}>{selfie ? 'Save selfie & continue' : 'Continue'}</button>
         </div>
       )}
 
@@ -98,21 +120,13 @@ export default function Join() {
           <label htmlFor="pin" style={{ fontSize: 16, fontWeight: 700 }}>Groom PIN</label>
           <input id="pin" className="field" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} placeholder="Ask the host" />
           <span className="muted" style={{ fontSize: 13 }}>So nobody can sneak into your answers.</span>
+          <h2 style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>Your face on the TV</h2>
+          {selfiePicker}
         </section>
       ) : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700 }}>Your face on the TV</h2>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 12, borderRadius: 16, background: 'var(--panel)', cursor: 'pointer' }}>
-            <span className="face" style={{ width: 64, height: 64, background: colour, fontSize: 28, boxShadow: '0 0 0 3px var(--marigold)' }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {preview ? <img src={preview} alt="" /> : (name ?? '?')[0]}
-            </span>
-            <span style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontWeight: 800, fontSize: 17 }}>{preview ? 'Looking good. Tap to retake' : 'Snap a selfie'}</span>
-              <span className="muted" style={{ fontSize: 13 }}>Optional, but way more fun on the big screen</span>
-            </span>
-            <input type="file" accept="image/*" capture="user" className="sr" onChange={(e) => { const f = e.target.files?.[0] ?? null; setSelfie(f); setPreview(f ? URL.createObjectURL(f) : null); }} />
-          </label>
+          {selfiePicker}
           <h2 style={{ fontSize: 14, fontWeight: 700, color: 'var(--muted)' }}>No selfie? Pick a colour</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }}>
             {COLOURS.slice(0, 6).map((c) => (

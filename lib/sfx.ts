@@ -93,7 +93,7 @@ function getImpulse(ctx: Ctx): AudioBuffer {
   let b = irCache.get(ctx);
   if (!b) {
     const sr = ctx.sampleRate;
-    const len = Math.floor(sr * 1.1);
+    const len = Math.floor(sr * 0.7); // shorter tail = far less work for the reverb on slower laptops
     b = ctx.createBuffer(2, len, sr);
     const r = mulberry32(777);
     const pre = Math.floor(sr * 0.012);
@@ -1013,7 +1013,9 @@ export function unlockAudio(): Promise<void> {
         const AC: typeof AudioContext | undefined =
           window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AC) return;
-        live = new AC({ latencyHint: 'interactive' });
+        // 'playback' asks for a bigger output buffer: a few ms more delay, but no crackle or dropouts
+        // when the laptop is busy casting the TV tab and redrawing the screen.
+        live = new AC({ latencyHint: 'playback' });
         liveBus = getBus(live, live.destination);
         liveBus.out.gain.value = masterVolume;
       }
@@ -1047,7 +1049,7 @@ export function play(name: Sfx, opts?: { volume?: number }): void {
     const ctx = live;
     const g = gainNode(ctx, Math.max(0, Math.min(1.5, opts?.volume ?? 1)));
     g.connect(liveBus.input);
-    const t = ctx.currentTime + 0.015;
+    const t = ctx.currentTime + 0.04; // a little headroom so a busy main thread never clips the attack
     const dur = VOICES[name](ctx, g, t) - t;
     setTimeout(() => g.disconnect(), (dur + 1.5) * 1000);
   } catch {
@@ -1197,7 +1199,8 @@ const LOOPS: Record<Loop, LoopDef> = {
   },
 };
 
-const LOOKAHEAD = 0.15;
+/** Notes are queued this far ahead, so a stalled tab (casting, a busy redraw) can't starve the music. */
+const LOOKAHEAD = 1.0;
 const activeLoops = new Map<Loop, LoopInst>();
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -1254,7 +1257,7 @@ export function startLoop(name: Loop): void {
   }
   activeLoops.set(name, { gain, next: t, step: 0, sources, r: mulberry32(99) });
   schedule();
-  if (!timer) timer = setInterval(schedule, 25);
+  if (!timer) timer = setInterval(schedule, 120);
 }
 
 export function stopLoop(name?: Loop): void {

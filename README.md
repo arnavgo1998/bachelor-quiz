@@ -30,6 +30,8 @@ The TV keeps a running scoreboard across every round played. Rounds can be skipp
 
 **Things that came from playing it live:**
 - **Auto pilot:** when everyone awake has answered, it reveals on its own, then moves on 7 seconds after the reveal. In the Feud it starts the fastest-finger bonus once every turn is judged and gives it 30 seconds, with a countdown on the TV and phones. You can hold or switch it off.
+- **Selfies any time:** tap your face in the phone's top bar to retake it mid-game. Failed uploads say so.
+- **Steadier TV audio:** the music is queued a second ahead, so casting or a busy laptop doesn't make it stutter.
 - **Asleep switch:** mark someone as asleep and the game stops waiting for them.
 - **Skip the clue giver or den person** if they've wandered off.
 - **Drinking dial (Off / Sips / Shots):** the TV calls out who drinks and why. Missing by a mile, falling down the ladder, the groom getting his own answers wrong.
